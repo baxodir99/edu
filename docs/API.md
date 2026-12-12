@@ -205,6 +205,87 @@ tasdiqlash** (yuborishdan oldin).
 
 ---
 
+## 2-bosqich: kurs kontenti ✅ (2026-12-12)
+
+Hozir frontendda kurslar `entities/course/model/courses.ts` dagi massivdan
+olinadi. Endi ular shu ikki so'rovdan keladi. Ikkalasi ham ochiq (token kerak
+emas; eskirgan token yuborilsa ham 401 bo'lmaydi). Faqat admin "saytda
+ko'rinadi" deb belgilagan kurslar chiqadi.
+
+### Katalog — `GET /courses`
+
+Filtrlar (ixtiyoriy): `?category=Gapirish`, `?access=group|open`.
+
+`200` — massiv (sahifalash yo'q):
+
+```json
+[{
+  "id": "d0cf…",
+  "title": "Gapirish ko'nikmasini baholash",
+  "category": "Gapirish",
+  "access": "group",
+  "cover": "https://<server>/media/courses/covers/a.jpg",
+  "level": "Malaka oshirish",
+  "mentor": { "name": "…", "role": "…", "bio": "…", "photo": null },
+  "hours": 36,
+  "students": 0,
+  "certificate": true,
+  "summary": "…",
+  "lessonCount": 12,
+  "rating": 4.5,
+  "reviewCount": 2
+}]
+```
+
+- `access`: `group` — pullik, guruhga ariza va to'lov bilan (3–4-bosqich);
+  `open` — tekin, nomzod o'zi yoziladi. Frontenddagi `Course` turida bu maydon
+  yo'q — qo'shilishi kerak.
+- `certificate` — `access` dan kelib chiqadi: tekin kursda sertifikat yo'q.
+- `cover`, `mentor.photo` — yuklanmagan bo'lsa `null` (frontend o'z rasmini ko'rsatadi).
+- `students` — hozircha `0`; 5-bosqichda haqiqiy son.
+- `rating` / `reviewCount` — frontenddagi `averageRating()` o'rniga tayyor qiymat.
+  `lessonCount` — `lessonCount()` o'rniga.
+
+### Kurs sahifasi — `GET /courses/{courseId}`
+
+Katalog kartasidagi hamma maydonlar, qo'shimcha:
+
+```json
+{
+  "videoUrl": "https://…/intro.mp4",
+  "description": ["1-xatboshi", "2-xatboshi"],
+  "outcomes": ["…"],
+  "requirements": [{ "text": "Kompyuter, mikrofon", "kind": "equipment" }],
+  "topics": ["CEFR", "Rubrika"],
+  "reviews": [{ "id": "…", "author": "…", "rating": 5, "date": "2026-12-12", "text": "…" }],
+  "curriculum": [{
+    "id": "1c68…",
+    "title": "Birinchi bo'lim",
+    "duration": "2 soat",
+    "examId": "7d11…",
+    "lessons": [
+      { "id": "6b98…", "number": "1.1", "kind": "video", "title": "Kirish", "duration": 600 }
+    ]
+  }]
+}
+```
+
+- `404 not_found` — kurs yo'q, saytda ko'rinmaydi yoki id noto'g'ri.
+- `curriculum[].examId` — bo'lim testi; test kiritilmagan bo'limda `null`.
+- `lessons[].kind`: `video` | `reading` | `rating` | `discussion` | `homework` | `live`.
+- `duration` (dars) — soniya; `duration` (bo'lim) — tayyor matn.
+- **Muhim farq:** kurs sahifasida dars **mazmuni yo'q** — faqat reja (raqam,
+  turi, nomi, davomiyligi). `videoUrl`, `transcript`, `samples`, `levels`,
+  `prompt`, `startsAt`/`joinUrl` kursga yozilgan nomzodga alohida so'rov bilan
+  beriladi (5-bosqich: `GET /courses/{courseId}/lessons/{lessonId}`). Sabab:
+  pullik kurs videolari va baholash namunalari ochiq bo'lmasligi kerak.
+  Frontenddagi `LessonPage` darsni `course.curriculum` dan emas, shu so'rovdan
+  olishi kerak bo'ladi.
+- Jonli dars vaqti va havolasi kursda emas, **guruhda** belgilanadi (har
+  guruhning Zoom vaqti boshqa) — 3/6-bosqich.
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -212,10 +293,9 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 2. Kurs kontenti | `GET /courses`, `GET /courses/{courseId}` |
 | 3. Guruh + ariza | `GET /applicant/profile`, `POST /applicant/documents/{id}/fetch`, `POST /applications`, `GET /applications`, `POST /courses/{courseId}/enroll` (tekin kurs) |
 | 4. To'lov | `GET /payments`, `GET /payments/{id}` (invoice) |
-| 5. O'qish | `GET /enrollments`, `GET /courses/{courseId}/enrollment`, `PATCH /courses/{courseId}/lessons/{lessonId}/progress`, `POST …/lessons/{lessonId}/complete`, `GET/POST …/lessons/{lessonId}/submission`, `GET/POST …/lessons/{lessonId}/posts`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
+| 5. O'qish | `GET /courses/{courseId}/lessons/{lessonId}` (dars mazmuni), `GET /enrollments`, `GET /courses/{courseId}/enrollment`, `PATCH /courses/{courseId}/lessons/{lessonId}/progress`, `POST …/lessons/{lessonId}/complete`, `GET/POST …/lessons/{lessonId}/submission`, `GET/POST …/lessons/{lessonId}/posts`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
 | 7. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
 | 8. Qolganlar | `GET /me/stats`, `GET/PATCH /me/notifications` |
 

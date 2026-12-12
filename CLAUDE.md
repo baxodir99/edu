@@ -36,11 +36,14 @@ Har bir ishdan keyin "Holat" va "Tarix" yangilanadi.
 
 ```bash
 venv/Scripts/python.exe manage.py test apps --settings=config.settings.test
+venv/Scripts/python.exe manage.py seed_demo --reset   # namuna kontent (DEBUG=True; serverda --force)
 venv/Scripts/python.exe manage.py runserver
 ```
 
 Lokal `.env`: `DEBUG=True`, `INTEGRATION_MODE=mock`, `VERIFICATION_TEST_CODE=000000`,
 baza — SQLite. Lokal admin: `998900000000` (parol foydalanuvchiga aytilgan, faqat lokal).
+Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026` (namuna, faqat lokal/test).
+`seed_demo` keyingi bosqichlarda kengaytiriladi (guruhlar, nomzodlar, arizalar...).
 
 ## Holat
 
@@ -48,8 +51,9 @@ baza — SQLite. Lokal admin: `998900000000` (parol foydalanuvchiga aytilgan, fa
 |---|---|
 | 0. Kelishuv | ✅ savollar hal qilindi (REJA.md), API shartnomasi — docs/API.md |
 | 1. Asos + akkaunt | ✅ 2026-12-11 — 50 test, qamrov 94%, jonli serverda oqim tekshirildi |
-| 2. Kurs kontenti | ⏳ keyingi |
-| 3–9 | REJA.md ga qarang |
+| 2. Kurs kontenti | ✅ 2026-12-12 — branch `phase-2-courses`; 65 test, qamrov 97% |
+| 3. Guruh + ariza | ⏳ keyingi |
+| 4–9 | REJA.md ga qarang |
 
 Git: `origin` = github.com/baxodir99/edu (2026-12-12 da bo'sh edi), asosiy branch `main`.
 Baza: hozircha SQLite (foydalanuvchi qarori, 2026-12-12); PostgreSQL keyin ochiladi.
@@ -63,6 +67,14 @@ Commit/push — faqat foydalanuvchi aytganda.
 - CAPTCHA bir martalik: noto'g'ri javobdan keyin ham yangisini olish kerak.
 - `/auth/sms/send` (reset_password) notanish raqamga ham 200 qaytaradi — ataylab.
 - Login: xodim (mentor/admin) nomzod API'siga kira olmaydi — `invalid_credentials`.
+- Kurs sahifasi (`GET /courses/{id}`) dars mazmunini **bermaydi** — faqat reja.
+  Mazmun (video, matn, namunalar) 5-bosqichda yozilganlarga alohida endpoint.
+  `RatingSample.expert_level` va `Option.is_correct` hech qachon nomzodga ketmasin
+  (test: `test_dars_mazmuni_va_javoblar_chiqmaydi`).
+- Katalog annotatsiyalari subquery bilan (`services/catalog.py`): bir nechta
+  JOIN + `Avg` qatorlarni ko'paytirib o'rtachani buzadi.
+- Jonli dars vaqti/havolasi kursda emas — guruhda (3-bosqich).
+- Bo'lim testi savolida aynan bitta to'g'ri variant (admin formset tekshiradi).
 - Lokal kesh `locmem` — `runserver` qayta ishga tushsa limitlar nollanadi.
 
 ## Tarix
@@ -70,3 +82,5 @@ Commit/push — faqat foydalanuvchi aytganda.
 | Sana | Ish |
 |---|---|
 | 2026-12-11 | Loyiha noldan: reja (REJA.md), API shartnomasi, 1-bosqich — IIV, SMS (Kannel), CAPTCHA, ro'yxatdan o'tish, kirish, refresh/logout, parolni tiklash va o'zgartirish, /me, admin panel. Manbalar registration'dan: IIV (`users/services/personalization.py`), SMS (`certificates/services/sms.py`), SMS kod mantiqi (`users/services/sms_code.py`) |
+| 2026-12-12 | Git: github.com/baxodir99/edu, `main` ga 1-bosqich (b226366). 2-bosqich (`phase-2-courses`): `apps/courses` — Mentor, Course (access group/open), Requirement, Module, Lesson (6 tur, turiga qarab `clean()`), TranscriptBlock, RatingSample (ekspert bahosi yashirin), Quiz (vaqt/chegara/urinishlar admin sozlaydi), Question/Option, Review; admin (sortable inline, darsda turiga qarab maydonlar); `GET /courses`, `GET /courses/{id}`. Tuzatildi: xato formatida Django `Http404` yiqilardi (`common/exceptions.py`) |
+| 2026-12-12 | `seed_demo`: 3 kurs (Speaking, Writing — pullik; Test tuzish — tekin), 14 bo'lim, 91 dars, 168 savol; muqova/avatar Pillow bilan, audio — generatsiya qilingan ohang, video — Pexels kliplari |

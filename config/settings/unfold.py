@@ -27,6 +27,47 @@ NAVIGATION = [
             },
         ],
     },
+    {
+        "title": "Kurs kontenti",
+        "separator": True,
+        "items": [
+            {
+                "title": "Kurslar",
+                "icon": "school",
+                "link": reverse_lazy("admin:courses_course_changelist"),
+            },
+            {
+                "title": "Bo'limlar",
+                "icon": "view_list",
+                "link": reverse_lazy("admin:courses_module_changelist"),
+            },
+            {
+                "title": "Darslar",
+                "icon": "play_lesson",
+                "link": reverse_lazy("admin:courses_lesson_changelist"),
+            },
+            {
+                "title": "Bo'lim testlari",
+                "icon": "quiz",
+                "link": reverse_lazy("admin:courses_quiz_changelist"),
+            },
+            {
+                "title": "Test savollari",
+                "icon": "help",
+                "link": reverse_lazy("admin:courses_question_changelist"),
+            },
+            {
+                "title": "Mentorlar",
+                "icon": "person_book",
+                "link": reverse_lazy("admin:courses_mentor_changelist"),
+            },
+            {
+                "title": "Sharhlar",
+                "icon": "reviews",
+                "link": reverse_lazy("admin:courses_review_changelist"),
+            },
+        ],
+    },
 ]
 
 UNFOLD = {

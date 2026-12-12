@@ -2,6 +2,8 @@
 
 docs/API.md dagi "Xato formati" bo'limi shu faylga tayanadi.
 """
+from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from djangorestframework_camel_case.util import camelize
 from rest_framework import exceptions, status
 from rest_framework.response import Response
@@ -44,6 +46,11 @@ def _first_code(detail):
 
 
 def exception_handler(exc, context):
+    # Django'ning o'z xatolari (get_object_or_404 va h.k.) — DRF ko'rinishiga
+    if isinstance(exc, Http404):
+        exc = exceptions.NotFound()
+    elif isinstance(exc, PermissionDenied):
+        exc = exceptions.PermissionDenied()
     response = drf_exception_handler(exc, context)
     if response is None:
         return None
