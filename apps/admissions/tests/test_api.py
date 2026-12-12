@@ -135,7 +135,7 @@ class ApplicationTests(CacheClearMixin, TestCase):
     def test_izohlar(self):
         from ..services.applications import note_for
         app = Application(group=self.group, status=ApplicationStatus.APPROVED)
-        self.assertIn("To'lovni", note_for(app))
+        self.assertIn("invoice", note_for(app))
         app.paid_at = timezone.now()
         self.assertIn("boshlanadi", note_for(app))
 
@@ -172,7 +172,13 @@ class AdminTests(TestCase):
 
     def change(self, **data):
         url = f"/admin/admissions/application/{self.application.pk}/change/"
-        return self.client.post(url, {"decision": "", "reject_reason": "", **data})
+        existing = self.application.invoices.count()
+        management = {"invoices-TOTAL_FORMS": existing, "invoices-INITIAL_FORMS": existing,
+                      "invoices-MIN_NUM_FORMS": 0, "invoices-MAX_NUM_FORMS": 1000}
+        for index, invoice in enumerate(self.application.invoices.order_by("-created_at")):
+            management[f"invoices-{index}-id"] = invoice.pk
+            management[f"invoices-{index}-application"] = self.application.pk
+        return self.client.post(url, {"decision": "", "reject_reason": "", **management, **data})
 
     def test_sahifalar(self):
         for url in ("/admin/admissions/coursegroup/", "/admin/admissions/coursegroup/add/",

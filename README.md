@@ -47,6 +47,7 @@ apps/
   courses/         kurs, bo'lim, 6 turdagi dars, bo'lim testi savollari, mentor, sharh; katalog API
   admissions/      guruh, ariza (ixtiyoriy til sertifikati) va uni ko'rib chiqish
   learning/        kursga yozilish (o'qish holati)
+  payments/        invoice (billing), to'lov holati, muddat, guruh yopilishi; cron: process_payments
 config/settings/   base, develop, production, test, unfold (admin menyusi)
 ```
 
@@ -56,7 +57,14 @@ config/settings/   base, develop, production, test, unfold (admin menyusi)
 |---|---|---|
 | IIV | `imei_api.uzbmb.uz/compress` (registration bilan bir xil) | seriya `XX` — topilmadi, `ZZ` — ishlamayapti |
 | SMS | UZBMB Kannel gateway (registration bilan bir xil) | SMS logga chiqadi |
+| Billing (invoice) | birdarcha shlyuzi (registration bilan bir xil) | invoice raqami tasodifiy, to'lov — admin yoki `mock-pay` |
 | Email | Brevo (`django-anymail`) | kalit bo'lmasa konsolga |
 
 `INTEGRATION_MODE=mock` serverda (`DEBUG=False`) `manage.py check` da xato
 beradi; `VERIFICATION_TEST_CODE` esa ogohlantiradi.
+
+## Cron (serverda)
+
+```
+*/10 * * * * cd /srv/edu/backend && flock -n /tmp/edu_payments.lock venv/bin/python manage.py process_payments >> logs/payments.log 2>&1
+```

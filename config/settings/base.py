@@ -38,6 +38,7 @@ LOCAL_APPS = [
     "apps.courses",
     "apps.admissions",
     "apps.learning",
+    "apps.payments",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -142,6 +143,18 @@ INTEGRATION_MODE = env("INTEGRATION_MODE", default="mock")
 # IIV (shaxsni JShShIR + pasport bo'yicha aniqlash) — registration bilan bir xil manba.
 IIV_URL = env("IIV_URL", default="")
 IIV_TIMEOUT = env.int("IIV_TIMEOUT", default=8)
+
+# Billing (invoice) — registration bilan bir xil shlyuz (birdarcha). Malaka oshirish
+# xizmati uchun SERVICE_ID registration .env idan olinadi.
+BILLING_URL = env("BILLING_URL", default="")              # oxiri "/" bilan: .../  (login, invoice-create)
+BILLING_LOGIN = env("BILLING_LOGIN", default="")
+BILLING_PASSWORD = env("BILLING_PASSWORD", default="")
+BILLING_SERVICE_ID = env("BILLING_SERVICE_ID", default="")
+BILLING_CHECK_URL = env("BILLING_CHECK_URL", default="https://api.billing.birdarcha.uz/v2/invoice")
+BILLING_CHECK_TOKEN = env("BILLING_CHECK_TOKEN", default="")
+BILLING_WEBHOOK_TOKEN = env("BILLING_WEBHOOK_TOKEN", default="")   # billing callback'idagi Bearer
+BILLING_TIMEOUT = env.int("BILLING_TIMEOUT", default=15)
+INVOICE_VALID_DAYS = env.int("INVOICE_VALID_DAYS", default=30)
 
 # Ariza uchun yuklanadigan fayl (til sertifikati)
 UPLOAD_MAX_MB = env.int("UPLOAD_MAX_MB", default=5)

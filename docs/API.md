@@ -365,6 +365,55 @@ Pullik kursga — `409 course_requires_application`.
 
 ---
 
+## 4-bosqich: to'lov ✅ (2026-12-12)
+
+Ariza tasdiqlanganda server billing'da (registration bilan bir xil shlyuz)
+invoice ochadi. Nomzod "To'lovlar" sahifasida ko'radi va `payUrl` orqali
+to'laydi (yoki invoice raqami bilan istalgan to'lov ilovasida). To'langani
+billing callback'i yoki har 10 daqiqadagi tekshiruv bilan aniqlanadi →
+nomzod guruhga yoziladi.
+
+### To'lovlarim — `GET /payments` (token), bitta — `GET /payments/{id}`
+
+```json
+[{
+  "id": "3902…", "number": "939994726770",
+  "courseId": "50b3…", "course": "Gapirish (speaking) ko'nikmasini baholash",
+  "group": { "id": "90ef…", "title": "Gapirish — 1-oqim", "startsOn": "2027-01-01" },
+  "applicationId": "…", "amount": 1200000,
+  "status": "due", "date": "2026-12-12",
+  "expiresAt": "2027-01-11T10:04:00+05:00", "paidAt": null,
+  "method": null, "payUrl": "https://…", "note": "Invoice № 939994726770. 11.01.2027 gacha to'lang."
+}]
+```
+
+- `status`: `due` (to'lov kutilmoqda) | `paid` | `expired` (30 kun o'tdi) |
+  `cancelled` (joy to'ldi / qabul yopildi / ariza rad etildi). Frontenddagi
+  `PaymentStatus` ga `expired` va `cancelled` qo'shilishi kerak.
+- `payUrl` — faqat `due` da; billing bermasa `null` (invoice raqami bilan to'lanadi).
+- `number` `null` bo'lsa — billing'da hali ochilmagan (`note`: "Invoice tayyorlanmoqda").
+- `date` — to'langan kun, aks holda yaratilgan kun. `method` — to'langanda matn.
+- `note` — tayyor izoh.
+
+Qoidalar:
+- invoice **30 kun** amal qiladi; o'tsa ariza rad etiladi (`note` da sabab),
+  qabul ochiq bo'lsa nomzod qayta topshiradi;
+- **joy to'ldi** (to'laganlar = o'rinlar) yoki **qabul yopildi** — to'lanmagan
+  invoice'lar bekor, ko'rib chiqilmagan arizalar rad etiladi;
+- to'langach: `GET /applications` da `paid: true`, guruhda `seatsLeft` kamayadi.
+
+### Sinov uchun — `POST /payments/{id}/mock-pay` (token)
+
+Faqat lokal / test serverda (`INTEGRATION_MODE=mock`, `DEBUG=True`): invoice'ni
+to'langan qiladi. Ishchi serverda `404`.
+
+### Billing callback — `POST /payments/billing/webhook`
+
+Frontend uchun emas. Billing `Authorization: Bearer <BILLING_WEBHOOK_TOKEN>`
+bilan `{"data": {"serial": "<invoice>", "status": "PAID"}}` yuboradi.
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -372,7 +421,6 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 4. To'lov | `GET /payments`, `GET /payments/{id}` (invoice) |
 | 5. O'qish | `GET /courses/{courseId}/lessons/{lessonId}` (dars mazmuni), `GET /enrollments`, `GET /courses/{courseId}/enrollment`, `PATCH /courses/{courseId}/lessons/{lessonId}/progress`, `POST …/lessons/{lessonId}/complete`, `GET/POST …/lessons/{lessonId}/submission`, `GET/POST …/lessons/{lessonId}/posts`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
 | 7. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
 | 8. Qolganlar | `GET /me/stats`, `GET/PATCH /me/notifications` |

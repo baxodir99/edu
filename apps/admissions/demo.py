@@ -22,6 +22,9 @@ CANDIDATES = [
 
 
 def clear():
+    from apps.payments.models import Invoice
+
+    Invoice.objects.all().delete()
     Application.objects.all().delete()
     Enrollment.objects.all().delete()
     CourseGroup.objects.all().delete()
@@ -65,10 +68,15 @@ def seed(courses, admin=None):
     users = [_candidate(i, names) for i, names in enumerate(CANDIDATES, start=1)]
     first = groups[0]
     second = groups[2] if len(groups) > 2 else first
-    for user in users[:3]:
+    for user in (users[0], users[2]):
         Application.objects.create(candidate=user, group=first)
-    Application.objects.create(candidate=users[3], group=first, status=ApplicationStatus.APPROVED,
-                               reviewed_by=admin, reviewed_at=now)
+    # tasdiqlangan: invoice ochiladi (mock); bittasi to'langan — guruhga yozilgan
+    from apps.admissions.services.applications import approve
+    from apps.payments.services.invoices import mark_paid
+
+    approve(Application.objects.create(candidate=users[3], group=first), admin)
+    paid = approve(Application.objects.create(candidate=users[1], group=second), admin)
+    mark_paid(paid.invoices.get(), "demo")
     Application.objects.create(candidate=users[4], group=second, status=ApplicationStatus.REJECTED,
                                reject_reason="Til sertifikati ilova qilinmagan. Qayta topshirishingiz mumkin.",
                                reviewed_by=admin, reviewed_at=now)
