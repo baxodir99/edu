@@ -34,6 +34,12 @@ class SeedDemoTests(TestCase):
             self.assertEqual(question.options.filter(is_correct=True).count(), 1)
         self.assertEqual(Option.objects.count(), Question.objects.count() * 4)
 
+        from apps.admissions.models import Application, CourseGroup
+        from apps.learning.models import Enrollment
+        self.assertEqual(CourseGroup.objects.count(), 4)
+        self.assertEqual(set(Application.objects.values_list("status", flat=True)), {"pending", "approved", "rejected"})
+        self.assertEqual(Enrollment.objects.count(), 1)
+
         body = APIClient().get("/api/v1/courses").json()
         self.assertEqual(len(body), 3)
         self.assertTrue(all(card["cover"] for card in body))

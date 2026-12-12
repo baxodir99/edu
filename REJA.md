@@ -17,7 +17,7 @@ yig'iladi, baholar qo'lda solishtiriladi. Bizning tizim shularni avtomatlashtira
 ```
 Ro'yxatdan o'tish (JShShIR + pasport → IIV, telefon SMS kodi, email, parol)
  → Guruhni tanlash (masalan: Speaking, sentabr, 48 soat, 200 o'rin)
- → Ariza (diplom, mehnat — integratsiyadan; chet tili sertifikati — yuklaydi)
+ → Ariza (chet tili sertifikati — ixtiyoriy yuklaydi; diplom/mehnat hozircha yo'q)
  → Admin tasdiqlaydi yoki rad etadi
  → To'lov (invoice; tekin guruhda bu qadam yo'q)
  → O'qish: bo'limlar → bo'lim testi → keyingi bo'lim

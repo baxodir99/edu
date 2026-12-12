@@ -18,3 +18,9 @@ SMS_PASSWORD = "secret-pass"
 
 # Test chiqishida faqat xatolar: kutilgan 4xx/5xx loglari natijani ko'mib yubormasin
 LOGGING = {"version": 1, "disable_existing_loggers": False, "root": {"handlers": [], "level": "CRITICAL"}}
+
+# Testlar fayllarni vaqtinchalik papkaga yozadi
+import tempfile as _tempfile
+
+MEDIA_ROOT = _tempfile.mkdtemp(prefix="edu-media-")
+PRIVATE_MEDIA_ROOT = _tempfile.mkdtemp(prefix="edu-private-")

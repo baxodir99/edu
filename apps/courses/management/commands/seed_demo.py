@@ -1,4 +1,5 @@
-"""Ko'rish va sinash uchun namuna kontent: 3 kurs, bo'limlar, 6 turdagi darslar, testlar, sharhlar.
+"""Ko'rish va sinash uchun namuna ma'lumot: 3 kurs (bo'limlar, 6 turdagi darslar, testlar, sharhlar),
+guruhlar, to'qima nomzodlar va turli holatdagi arizalar.
 
     venv/Scripts/python.exe manage.py seed_demo            # bo'sh bazaga
     venv/Scripts/python.exe manage.py seed_demo --reset    # mavjud kurs kontentini o'chirib, qaytadan
@@ -19,6 +20,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.accounts.models import Role, User
+from apps.admissions import demo as admissions_demo
+from apps.admissions.models import Application
 from apps.courses.models import (
     Course, CourseAccess, Lesson, LessonKind, Mentor, Module, Option, Question, Quiz,
     RatingSample, Requirement, Review, TranscriptBlock,
@@ -137,34 +140,40 @@ class Command(BaseCommand):
         self.random = random.Random(2026)
         with transaction.atomic():
             if reset:
+                admissions_demo.clear()
                 Course.objects.all().delete()
                 Mentor.objects.all().delete()
             elif Course.objects.exists():
                 raise CommandError("Bazada kurs bor. Qaytadan to'ldirish uchun: --reset.")
             mentors = [self.make_mentor(data) for data in demo.MENTORS]
-            self.make_course(
+            courses = []
+            courses.append(self.make_course(
                 title="Gapirish (speaking) ko'nikmasini baholash",
                 category="Gapirish", mentor=mentors[0], hours=36, order=1,
                 summary="Multilevel imtihonida gapirish ko'nikmasini CEFR mezonlari, band descriptorlar va rubrikalar asosida xolis baholash.",
                 modules=demo.SPEAKING_MODULES, video=demo.VIDEOS[0], colors=demo.MENTORS[0]["colors"],
-            )
-            self.make_course(
+            ))
+            courses.append(self.make_course(
                 title="Yozish (writing) ko'nikmasini baholash",
                 category="Yozish", mentor=mentors[1], hours=36, order=2,
                 summary="Yozma ishlarni milliy tizim mezonlari bo'yicha baholash, moderatsiya va asoslangan feedback berish.",
                 modules=demo.WRITING_MODULES, video=demo.VIDEOS[1], colors=demo.MENTORS[1]["colors"],
-            )
-            self.make_course(
+            ))
+            courses.append(self.make_course(
                 title="Test topshiriqlarini tuzish asoslari",
                 category="Test tuzish", mentor=mentors[2], hours=8, order=3,
                 access=CourseAccess.OPEN,
                 summary="Tekin ochiq kurs: test topshirig'ining tuzilishi, distraktorlar va ekspertiza.",
                 modules=demo.FREE_MODULES, video=demo.VIDEOS[0], colors=demo.MENTORS[2]["colors"],
-            )
+            ))
+            admin = User.objects.filter(is_superuser=True).first()
+            groups, candidates = admissions_demo.seed(courses, admin)
         self.stdout.write(self.style.SUCCESS(
             f"Tayyor: {Course.objects.count()} kurs, {Module.objects.count()} bo'lim, "
             f"{Lesson.objects.count()} dars, {Question.objects.count()} savol. "
-            f"Mentor akkauntlari: {', '.join(m['phone'] for m in demo.MENTORS)} / {MENTOR_PASSWORD}"
+            f"Mentor akkauntlari: {', '.join(m['phone'] for m in demo.MENTORS)} / {MENTOR_PASSWORD}\n"
+            f"Guruhlar: {len(groups)}, arizalar: {Application.objects.count()}. "
+            f"Nomzodlar: {candidates[0].phone}-{candidates[-1].phone} / {admissions_demo.CANDIDATE_PASSWORD}"
         ))
 
     def make_mentor(self, data):

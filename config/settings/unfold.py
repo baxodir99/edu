@@ -68,6 +68,27 @@ NAVIGATION = [
             },
         ],
     },
+    {
+        "title": "Qabul va o'qish",
+        "separator": True,
+        "items": [
+            {
+                "title": "Guruhlar",
+                "icon": "groups",
+                "link": reverse_lazy("admin:admissions_coursegroup_changelist"),
+            },
+            {
+                "title": "Arizalar",
+                "icon": "assignment",
+                "link": reverse_lazy("admin:admissions_application_changelist"),
+            },
+            {
+                "title": "O'qishlar",
+                "icon": "school",
+                "link": reverse_lazy("admin:learning_enrollment_changelist"),
+            },
+        ],
+    },
 ]
 
 UNFOLD = {
