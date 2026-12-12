@@ -83,6 +83,11 @@ NAVIGATION = [
                 "link": reverse_lazy("admin:admissions_application_changelist"),
             },
             {
+                "title": "Invoice'lar",
+                "icon": "receipt_long",
+                "link": reverse_lazy("admin:payments_invoice_changelist"),
+            },
+            {
                 "title": "O'qishlar",
                 "icon": "school",
                 "link": reverse_lazy("admin:learning_enrollment_changelist"),

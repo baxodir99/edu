@@ -74,7 +74,13 @@ class ChecksTests(SimpleTestCase):
     @override_settings(TESTING=False, DEBUG=False, INTEGRATION_MODE="real",
                        VERIFICATION_TEST_CODE="000000")
     def test_serverda_test_kodi_ogohlantirish(self):
-        self.assertEqual(self.ids(), {"integrations.W001"})
+        self.assertEqual(self.ids(), {"integrations.W001", "integrations.W002"})
+
+    @override_settings(TESTING=False, DEBUG=False, INTEGRATION_MODE="real", BILLING_URL="https://b.example.uz/",
+                       BILLING_LOGIN="l", BILLING_PASSWORD="p", BILLING_SERVICE_ID="1", BILLING_CHECK_TOKEN="c",
+                       BILLING_WEBHOOK_TOKEN="w")
+    def test_billing_sozlangan(self):
+        self.assertEqual(self.ids(), set())
 
     @override_settings(TESTING=False, DEBUG=True, INTEGRATION_MODE="mock",
                        VERIFICATION_TEST_CODE="000000")

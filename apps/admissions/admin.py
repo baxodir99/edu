@@ -9,9 +9,11 @@ from django.contrib import admin, messages
 from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
-from unfold.admin import ModelAdmin
+from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
 from unfold.widgets import UnfoldAdminSelectWidget
+
+from apps.payments.models import Invoice
 
 from .files import private_url
 from .models import Application, ApplicationStatus, CourseGroup
@@ -88,8 +90,22 @@ class ApplicationReviewForm(forms.ModelForm):
         return data
 
 
+class InvoiceInline(TabularInline):
+    model = Invoice
+    extra = 0
+    can_delete = False
+    show_change_link = True
+    fields = ("number", "amount", "status", "expires_at", "paid_at", "needs_attention")
+    readonly_fields = fields
+    verbose_name_plural = "invoice'lar"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Application)
 class ApplicationAdmin(ModelAdmin):
+    inlines = [InvoiceInline]
     form = ApplicationReviewForm
     list_display = ("candidate_name", "candidate_phone", "group", "status", "created_at", "paid")
     list_filter = ("status", "group__course", "group")

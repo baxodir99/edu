@@ -13,6 +13,7 @@ from rest_framework import status
 from apps.accounts.models import User
 from apps.common.exceptions import ApiError
 from apps.learning.models import Enrollment, EnrollmentStatus
+from apps.payments.services import invoices
 
 from ..models import ACTIVE_STATUSES, Application, ApplicationStatus, CourseGroup
 
@@ -67,7 +68,7 @@ def approve(application, reviewer):
     application.reviewed_by = reviewer
     application.reviewed_at = timezone.now()
     application.save(update_fields=["status", "reject_reason", "reviewed_by", "reviewed_at", "updated_at"])
-    # 4-bosqich: shu yerda invoice yaratiladi.
+    invoices.issue(application)
     return application
 
 
@@ -78,6 +79,7 @@ def reject(application, reviewer, reason):
         raise ValueError("Ariza allaqachon rad etilgan.")
     if application.paid_at:
         raise ValueError("To'langan arizani rad etib bo'lmaydi.")
+    invoices.cancel_pending(application, reason.strip())
     application.status = ApplicationStatus.REJECTED
     application.reject_reason = reason.strip()
     application.reviewed_by = reviewer
@@ -93,5 +95,5 @@ def note_for(application):
     if application.status == ApplicationStatus.APPROVED:
         if application.paid_at:
             return f"To'langan. Guruh {application.group.starts_on:%d.%m.%Y} da boshlanadi."
-        return "Tasdiqlandi. To'lovni amalga oshiring."
+        return "Tasdiqlandi. \"To'lovlar\" bo'limida invoice bo'yicha to'lang."
     return "Hujjatlaringiz ko'rib chiqilmoqda."

@@ -31,3 +31,20 @@ def test_kodi_serverda(app_configs, **kwargs):
             id="integrations.W001",
         )
     ]
+
+
+@register("integrations")
+def billing_sozlanmagan(app_configs, **kwargs):
+    if settings.INTEGRATION_MODE != "real" or getattr(settings, "TESTING", False):
+        return []
+    missing = [name for name in ("BILLING_URL", "BILLING_LOGIN", "BILLING_PASSWORD", "BILLING_SERVICE_ID",
+                                 "BILLING_CHECK_TOKEN", "BILLING_WEBHOOK_TOKEN") if not getattr(settings, name)]
+    if not missing:
+        return []
+    return [
+        Warning(
+            f"Billing sozlanmagan: {', '.join(missing)}. Invoice ochilmaydi yoki to'lov aniqlanmaydi.",
+            hint="Qiymatlar registration .env idagi INVOICE_* / SERVICE_ID bilan bir xil.",
+            id="integrations.W002",
+        )
+    ]
