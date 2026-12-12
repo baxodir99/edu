@@ -17,6 +17,7 @@ venv/Scripts/python.exe -m pip install -r requirements/develop.txt
 cp .env.example .env        # lokal uchun: DEBUG=True, INTEGRATION_MODE=mock, VERIFICATION_TEST_CODE=000000
 venv/Scripts/python.exe manage.py migrate
 venv/Scripts/python.exe manage.py createsuperuser   # telefon: 998XXXXXXXXX
+venv/Scripts/python.exe manage.py seed_demo         # namuna kontent: 3 kurs, rasmlar, testlar (faqat DEBUG=True)
 venv/Scripts/python.exe manage.py runserver
 ```
 
@@ -43,6 +44,7 @@ apps/
   integrations/    IIV, SMS (mock/real), serverdagi xavfli sozlamalar tekshiruvi
   accounts/        User (telefon bilan kiradi, rol: nomzod/mentor/admin), IIV profili, /me
   authentication/  CAPTCHA, SMS kod, ro'yxatdan o'tish, kirish, tokenlar, parolni tiklash
+  courses/         kurs, bo'lim, 6 turdagi dars, bo'lim testi savollari, mentor, sharh; katalog API
 config/settings/   base, develop, production, test, unfold (admin menyusi)
 ```
 

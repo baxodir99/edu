@@ -9,3 +9,4 @@ django-unfold>=0.40
 django-anymail[brevo]>=12
 psycopg[binary]>=3.2
 requests>=2.32
+Pillow>=11
