@@ -8,9 +8,12 @@ api_v1 = [
     path("auth/", include("apps.authentication.api.urls")),
     path("", include("apps.accounts.api.urls")),
     path("", include("apps.courses.api.urls")),
+    path("", include("apps.admissions.api.urls")),
+    path("", include("apps.learning.api.urls")),
 ]
 
 urlpatterns = [
+    path("admin/files/", include("apps.admissions.files")),
     path("admin/", admin.site.urls),
     path("api/v1/", include(api_v1)),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),

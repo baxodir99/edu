@@ -42,7 +42,8 @@ venv/Scripts/python.exe manage.py runserver
 
 Lokal `.env`: `DEBUG=True`, `INTEGRATION_MODE=mock`, `VERIFICATION_TEST_CODE=000000`,
 baza — SQLite. Lokal admin: `998900000000` (parol foydalanuvchiga aytilgan, faqat lokal).
-Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026` (namuna, faqat lokal/test).
+Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna nomzodlar
+`998901000001–06`, parol `Sinov#2026` (to'qima, faqat lokal/test).
 `seed_demo` keyingi bosqichlarda kengaytiriladi (guruhlar, nomzodlar, arizalar...).
 
 ## Holat
@@ -52,8 +53,9 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026` (namuna
 | 0. Kelishuv | ✅ savollar hal qilindi (REJA.md), API shartnomasi — docs/API.md |
 | 1. Asos + akkaunt | ✅ 2026-12-11 — 50 test, qamrov 94%, jonli serverda oqim tekshirildi |
 | 2. Kurs kontenti | ✅ 2026-12-12 — branch `phase-2-courses`; 65 test, qamrov 97% |
-| 3. Guruh + ariza | ⏳ keyingi |
-| 4–9 | REJA.md ga qarang |
+| 3. Guruh + ariza | ✅ 2026-12-12 — branch `phase-3-groups`; 97 test, qamrov 96% |
+| 4. To'lov | ⏳ keyingi — invoice `admissions.services.applications.approve()` da yaratiladi; to'langanda `Application.paid_at` + `Enrollment` |
+| 5–9 | REJA.md ga qarang |
 
 Git: `origin` = github.com/baxodir99/edu (2026-12-12 da bo'sh edi), asosiy branch `main`.
 Baza: hozircha SQLite (foydalanuvchi qarori, 2026-12-12); PostgreSQL keyin ochiladi.
@@ -75,6 +77,14 @@ Commit/push — faqat foydalanuvchi aytganda.
   JOIN + `Avg` qatorlarni ko'paytirib o'rtachani buzadi.
 - Jonli dars vaqti/havolasi kursda emas — guruhda (3-bosqich).
 - Bo'lim testi savolida aynan bitta to'g'ri variant (admin formset tekshiradi).
+- Joy to'ldi = `Application.paid_at` borlar soni (`CourseGroup.paid_count`), tasdiqlanganlar emas.
+- Til sertifikati `PRIVATE_MEDIA_ROOT` da — veb-server bermaydi; admin havolasi
+  `/admin/files/certificate/<id>` (faqat xodim). Serverda `private_media/` nginx'ga ochilmasin.
+- **Diplom va mehnat ma'lumoti (diplom.edu.uz, my.mehnat.uz) qo'shilmaydi** — foydalanuvchi
+  qarori 2026-12-12: "keyinchalik so'rashsa qo'shamiz". `/applicant/profile` da `documents: []`.
+- Arizani admin "Qaror" maydoni orqali o'zgartiradi (`ApplicationReviewForm`); qaror
+  tanlanmasa saqlash hech narsani o'zgartirmaydi.
+- `seed_demo --reset` guruh/ariza/o'qishlarni ham o'chiradi (Course PROTECT).
 - Lokal kesh `locmem` — `runserver` qayta ishga tushsa limitlar nollanadi.
 
 ## Tarix
@@ -84,3 +94,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-11 | Loyiha noldan: reja (REJA.md), API shartnomasi, 1-bosqich — IIV, SMS (Kannel), CAPTCHA, ro'yxatdan o'tish, kirish, refresh/logout, parolni tiklash va o'zgartirish, /me, admin panel. Manbalar registration'dan: IIV (`users/services/personalization.py`), SMS (`certificates/services/sms.py`), SMS kod mantiqi (`users/services/sms_code.py`) |
 | 2026-12-12 | Git: github.com/baxodir99/edu, `main` ga 1-bosqich (b226366). 2-bosqich (`phase-2-courses`): `apps/courses` — Mentor, Course (access group/open), Requirement, Module, Lesson (6 tur, turiga qarab `clean()`), TranscriptBlock, RatingSample (ekspert bahosi yashirin), Quiz (vaqt/chegara/urinishlar admin sozlaydi), Question/Option, Review; admin (sortable inline, darsda turiga qarab maydonlar); `GET /courses`, `GET /courses/{id}`. Tuzatildi: xato formatida Django `Http404` yiqilardi (`common/exceptions.py`) |
 | 2026-12-12 | `seed_demo`: 3 kurs (Speaking, Writing — pullik; Test tuzish — tekin), 14 bo'lim, 91 dars, 168 savol; muqova/avatar Pillow bilan, audio — generatsiya qilingan ohang, video — Pexels kliplari |
+| 2026-12-12 | 2-bosqich `main` ga (502da17). 3-bosqich (`phase-3-groups`): `apps/admissions` — CourseGroup, Application (bitta kursga bitta faol ariza, rad etilsa qayta), til sertifikati (private storage); `apps/learning` — Enrollment (minimal, 5-bosqichda kengayadi); admin: guruh hisoblagichlari, ariza ko'rib chiqish, ommaviy tasdiqlash; 4 endpoint (diplom/mehnat hujjatlari olib tashlandi — foydalanuvchi qarori); `seed_demo` ga guruhlar va nomzodlar |

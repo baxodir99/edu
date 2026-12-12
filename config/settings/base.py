@@ -36,6 +36,8 @@ LOCAL_APPS = [
     "apps.accounts",
     "apps.authentication",
     "apps.courses",
+    "apps.admissions",
+    "apps.learning",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -91,6 +93,8 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "static"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Shaxsiy hujjatlar (diplom, sertifikat): veb-server bermaydi, faqat xodimga view orqali.
+PRIVATE_MEDIA_ROOT = env.path("PRIVATE_MEDIA_ROOT", default=BASE_DIR / "private_media")
 
 APPEND_SLASH = False
 LOGIN_REDIRECT_URL = "/admin/"
@@ -138,6 +142,9 @@ INTEGRATION_MODE = env("INTEGRATION_MODE", default="mock")
 # IIV (shaxsni JShShIR + pasport bo'yicha aniqlash) — registration bilan bir xil manba.
 IIV_URL = env("IIV_URL", default="")
 IIV_TIMEOUT = env.int("IIV_TIMEOUT", default=8)
+
+# Ariza uchun yuklanadigan fayl (til sertifikati)
+UPLOAD_MAX_MB = env.int("UPLOAD_MAX_MB", default=5)
 
 # SMS — UZBMB Kannel gateway (registration bilan bir xil).
 SMS_URL = env("SMS_URL", default="")

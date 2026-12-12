@@ -286,6 +286,85 @@ Katalog kartasidagi hamma maydonlar, qo'shimcha:
 
 ---
 
+## 3-bosqich: guruh va ariza ✅ (2026-12-12)
+
+Nomzod yo'li: kurs sahifasi → guruhni tanlash → ariza formasi (IIV
+ma'lumotlari + ixtiyoriy til sertifikati) → yuborish → "Arizalarim".
+Tekin kursda ariza yo'q — `POST /courses/{courseId}/enroll`.
+
+### Kurs guruhlari — `GET /courses/{courseId}/groups` (ochiq)
+
+```json
+[{
+  "id": "323d…", "courseId": "c04e…", "title": "Gapirish — 1-oqim",
+  "startsOn": "2027-01-01", "endsOn": "2027-03-02",
+  "capacity": 200, "seatsLeft": 200, "price": 1200000,
+  "admissionOpensAt": "2026-12-09T09:50:00+05:00", "admissionClosesAt": "2026-12-26T09:50:00+05:00",
+  "admissionOpen": true
+}]
+```
+
+- `admissionOpen` — qabul sanasi ichida **va** joy bor. `false` bo'lsa tugma
+  o'chiq; qachon ochilishini `admissionOpensAt` dan ko'rsatsa bo'ladi.
+- `seatsLeft` — o'rinlar minus **to'laganlar** soni (tasdiqlanganlar emas).
+- Frontendda hozir guruh tanlash sahifasi yo'q — qo'shilishi kerak.
+
+### Ariza formasi — `GET /applicant/profile` (token)
+
+```json
+{ "pinfl": "30101990000006", "passport": "AA 1000006", "fullName": "…", "documents": [] }
+```
+
+**Diplom va mehnat ma'lumoti hozircha so'ralmaydi** (qaror, 2026-12-12):
+`documents` doim bo'sh massiv. Frontenddagi hujjatlar bloki (diplom.edu.uz,
+my.mehnat.uz, "Integratsiyadan olish" tugmasi) yashirilishi kerak. Keyin
+kerak bo'lsa alohida qo'shiladi.
+
+### Ariza topshirish — `POST /applications` (token)
+
+`multipart/form-data` (sertifikat bilan) yoki JSON:
+
+| Maydon | |
+|---|---|
+| `groupId` | guruh id (**`courseId` emas** — frontenddagi `SubmitApplicationPayload` o'zgaradi) |
+| `languageCertificate` | fayl, ixtiyoriy (pdf, jpg, png; 5 MB gacha) |
+
+`201` — `Application` (pastda). Xatolar:
+
+| Kod | Holat |
+|---|---|
+| `400 validation_error` | `fields.languageCertificate` — fayl turi yoki hajmi |
+| `404 not_found` | guruh yo'q yoki saytda emas |
+| `409 admission_closed` | qabul yopiq (hali ochilmagan yoki tugagan) |
+| `409 group_full` | joy qolmadi |
+| `409 already_applied` | bu kursga faol ariza bor (boshqa guruhga ham) |
+| `409 already_enrolled` | bu kursda o'qiyapti |
+
+Rad etilgan arizadan keyin qayta topshirish mumkin — yangi ariza yaratiladi.
+
+### Arizalarim — `GET /applications` (token)
+
+```json
+[{
+  "id": "2997…", "courseId": "c04e…", "course": "Gapirish (speaking) ko'nikmasini baholash",
+  "group": { "id": "323d…", "title": "Gapirish — 1-oqim", "startsOn": "2027-01-01", "endsOn": "2027-03-02", "price": 1200000 },
+  "submittedAt": "2026-12-12", "status": "pending",
+  "note": "Hujjatlaringiz ko'rib chiqilmoqda.", "languageCertificate": null, "paid": false
+}]
+```
+
+- `status`: `pending` | `approved` | `rejected` (frontenddagi bilan bir xil).
+- `note` — tayyor matn: rad etilganda admin yozgan sabab; tasdiqlanganda
+  "To'lovni amalga oshiring" (to'lov — 4-bosqich).
+- `course` — frontenddagi `Application.course` (nomi) bilan bir xil; qo'shimcha `courseId`, `group`.
+
+### Tekin kursga yozilish — `POST /courses/{courseId}/enroll` (token)
+
+`201 { "courseId": "…", "status": "active" }`; qayta yuborilsa `200` (o'sha yozilish).
+Pullik kursga — `409 course_requires_application`.
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -293,7 +372,6 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 3. Guruh + ariza | `GET /applicant/profile`, `POST /applicant/documents/{id}/fetch`, `POST /applications`, `GET /applications`, `POST /courses/{courseId}/enroll` (tekin kurs) |
 | 4. To'lov | `GET /payments`, `GET /payments/{id}` (invoice) |
 | 5. O'qish | `GET /courses/{courseId}/lessons/{lessonId}` (dars mazmuni), `GET /enrollments`, `GET /courses/{courseId}/enrollment`, `PATCH /courses/{courseId}/lessons/{lessonId}/progress`, `POST …/lessons/{lessonId}/complete`, `GET/POST …/lessons/{lessonId}/submission`, `GET/POST …/lessons/{lessonId}/posts`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
 | 7. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |

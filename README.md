@@ -45,6 +45,8 @@ apps/
   accounts/        User (telefon bilan kiradi, rol: nomzod/mentor/admin), IIV profili, /me
   authentication/  CAPTCHA, SMS kod, ro'yxatdan o'tish, kirish, tokenlar, parolni tiklash
   courses/         kurs, bo'lim, 6 turdagi dars, bo'lim testi savollari, mentor, sharh; katalog API
+  admissions/      guruh, ariza (ixtiyoriy til sertifikati) va uni ko'rib chiqish
+  learning/        kursga yozilish (o'qish holati)
 config/settings/   base, develop, production, test, unfold (admin menyusi)
 ```
 
