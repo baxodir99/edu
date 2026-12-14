@@ -22,7 +22,7 @@ from .services import applications as service
 
 @admin.register(CourseGroup)
 class CourseGroupAdmin(ModelAdmin):
-    list_display = ("title", "course", "starts_on", "ends_on", "price", "seats", "pending_total",
+    list_display = ("title", "course", "starts_on", "ends_on", "seats", "pending_total",
                     "approved_total", "admission", "is_published")
     list_filter = ("course", "is_published")
     search_fields = ("title", "course__title")
@@ -30,7 +30,7 @@ class CourseGroupAdmin(ModelAdmin):
     fieldsets = (
         (None, {"fields": ("course", "title", "is_published")}),
         ("Sanalar", {"fields": ("starts_on", "ends_on", "admission_opens_at", "admission_closes_at")}),
-        ("O'rin va narx", {"fields": ("capacity", "price")}),
+        ("O'rinlar", {"fields": ("capacity",)}),
     )
 
     def get_queryset(self, request):

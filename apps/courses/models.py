@@ -1,18 +1,29 @@
-"""Kurs kontenti: kurs → bo'limlar → darslar (6 tur) va bo'lim testi.
+"""Kurs kontenti: kurs (o'qitish dasturi) → bo'limlar → darslar (7 tur) va bo'lim testi.
 
-Kurs — bir marta tuziladigan dastur. Uning oqimlari (guruh: sanalar, o'rinlar,
-narx, jonli dars vaqti) 3-bosqichda alohida modelda bo'ladi.
+EduFlow spetsifikatsiyasi, 4.2–4.4. Farqlari (foydalanuvchi qarori, 2026-12-12/14):
+- versiyalash (Content/ContentRelease, linked/copy) YO'Q — kurs oldindan tuziladigan
+  dastur, tahrir darhol barcha guruhlarga tushadi;
+- narx kursda (dastur yaratilganda), guruhda emas;
+- jonli dars vaqti va havolasi guruhda (guruhlar har xil) — bu yerda faqat davomiyligi;
+- muhokama (discussion) turi yo'q.
+
+Har dars turining materiali alohida jadvalda (OneToOne, `lesson` — PK). Dars turi
+yaratilgandan keyin o'zgarmaydi (progress dars id'siga bog'lanadi).
 """
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 
+import nh3
+
 from apps.common.models import BaseModel
 
 VIDEO_EXTENSIONS = ["mp4", "webm"]
 AUDIO_EXTENSIONS = ["mp3", "m4a", "ogg", "wav", "webm"]
 IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp"]
+PDF_EXTENSIONS = ["pdf"]
+TASK_FILE_EXTENSIONS = ["pdf", "zip", "docx", "doc", "txt"]
 
 
 def lines(text):
@@ -84,6 +95,9 @@ class Course(BaseModel):
         Mentor, verbose_name="mentor", on_delete=models.PROTECT, related_name="courses"
     )
     hours = models.PositiveIntegerField("hajmi (soat)", default=0)
+    price = models.PositiveIntegerField(
+        "narxi (so'm)", default=0, help_text="Butun son, so'mda. Guruhdagi invoice shu narxda. 0 — bepul."
+    )
     cover = models.ImageField(
         "muqova",
         upload_to="courses/covers/",
@@ -162,154 +176,363 @@ class Module(Ordered):
         return f"{self.course} — {self.title}"
 
 
-class LessonKind(models.TextChoices):
-    VIDEO = "video", "Video dars"
-    READING = "reading", "O'qish materiali"
-    RATING = "rating", "Amaliy baholash"
-    DISCUSSION = "discussion", "Muhokama"
-    HOMEWORK = "homework", "Uyga vazifa"
-    LIVE = "live", "Jonli mashg'ulot"
-
-
-DEFAULT_LEVELS = "A2, B1, B2, C1"
+class LessonType(models.TextChoices):
+    TEXT = "text", "Matn"
+    PDF = "pdf", "PDF"
+    SLIDES = "slides", "Slaydlar"
+    ZOOM = "zoom", "Jonli dars (Zoom)"
+    ZOOM_VIDEO = "zoom_video", "Video dars"
+    QUIZ = "quiz", "Kichik test"
+    TASK = "task", "Topshiriq"
 
 
 class Lesson(Ordered):
-    """Bo'limdagi bitta qadam. Turiga qarab qaysi maydonlar kerakligi `clean()` da."""
+    """Bo'limdagi bitta qadam. Mazmuni turiga qarab alohida jadvalda (`material`)."""
 
     module = models.ForeignKey(Module, verbose_name="bo'lim", on_delete=models.CASCADE, related_name="lessons")
-    kind = models.CharField("turi", max_length=12, choices=LessonKind.choices)
+    type = models.CharField("turi", max_length=12, choices=LessonType.choices)
     title = models.CharField("nomi", max_length=255)
-    duration = models.PositiveIntegerField(
-        "davomiyligi (soniya)",
-        default=0,
-        help_text="Video uchun — video uzunligi (95% shu bo'yicha); boshqalar uchun — taxminiy ish vaqti.",
+    duration_min = models.PositiveIntegerField(
+        "davomiyligi (daqiqa)", default=10, help_text="Taxminiy ish vaqti — kurs rejasida ko'rinadi."
     )
-    # video
-    video = models.FileField(
-        "video fayl",
-        upload_to="lessons/videos/",
-        blank=True,
-        validators=[FileExtensionValidator(VIDEO_EXTENSIONS)],
-    )
-    video_url = models.URLField("video havola", blank=True, help_text="Fayl yuklanmasa.")
-    # discussion
-    prompt = models.TextField("muhokama savoli", blank=True)
-    # rating
-    levels = models.CharField(
-        "baholash darajalari",
-        max_length=100,
-        blank=True,
-        default=DEFAULT_LEVELS,
-        help_text="Vergul bilan, pastdan yuqoriga.",
-    )
-    # live
-    live_minutes = models.PositiveIntegerField(
-        "jonli dars (daqiqa)", default=90, help_text="Vaqti va havolasi guruhda belgilanadi."
-    )
-    platform = models.CharField("platforma", max_length=50, blank=True, default="Zoom")
 
     class Meta(Ordered.Meta):
         verbose_name = "dars"
         verbose_name_plural = "darslar"
 
     def __str__(self):
-        return f"{self.get_kind_display()}: {self.title}"
+        return f"{self.get_type_display()}: {self.title}"
+
+    @property
+    def material(self):
+        """Turiga mos material (yoki None — hali kiritilmagan)."""
+        name = MATERIAL_RELATION.get(self.type)
+        if name is None:
+            return None
+        if name == "slides":
+            return list(self.slides.all()) or None
+        try:
+            return getattr(self, name)
+        except models.ObjectDoesNotExist:
+            return None
+
+
+MATERIAL_RELATION = {
+    LessonType.TEXT: "text",
+    LessonType.PDF: "pdf",
+    LessonType.SLIDES: "slides",
+    LessonType.ZOOM: "zoom",
+    LessonType.ZOOM_VIDEO: "video",
+    LessonType.QUIZ: "quiz",
+    LessonType.TASK: "assignment",
+}
+
+
+class Material(models.Model):
+    """Har tur materialining asosi: PK — dars."""
+
+    class Meta:
+        abstract = True
+
+    def __str__(self):
+        return str(self.lesson)
+
+
+SAFE_TAGS = {
+    "p", "br", "strong", "b", "em", "i", "u", "s", "h2", "h3", "h4", "ul", "ol", "li",
+    "blockquote", "a", "img", "table", "thead", "tbody", "tr", "th", "td", "hr", "div", "span",
+    "pre", "code",
+}
+
+
+def clean_html(html):
+    """Admin kiritgan HTML'dan xavfli narsalarni (script, on*-atributlar) olib tashlaydi."""
+    return nh3.clean(html or "", tags=SAFE_TAGS, link_rel="noopener noreferrer")
+
+
+class LessonText(Material):
+    lesson = models.OneToOneField(Lesson, verbose_name="dars", primary_key=True, on_delete=models.CASCADE, related_name="text")
+    body_html = models.TextField("matn")
+    read_min = models.PositiveIntegerField("o'qish vaqti (daqiqa)", default=10)
+
+    class Meta:
+        verbose_name = "matn"
+        verbose_name_plural = "matnlar"
+
+    def save(self, *args, **kwargs):
+        self.body_html = clean_html(self.body_html)
+        super().save(*args, **kwargs)
+
+
+def count_pdf_pages(file):
+    from pypdf import PdfReader
+
+    file.seek(0)
+    try:
+        return len(PdfReader(file).pages)
+    finally:
+        file.seek(0)
+
+
+class LessonPdf(Material):
+    lesson = models.OneToOneField(Lesson, verbose_name="dars", primary_key=True, on_delete=models.CASCADE, related_name="pdf")
+    file = models.FileField("PDF fayl", upload_to="lessons/pdf/", validators=[FileExtensionValidator(PDF_EXTENSIONS)])
+    page_count = models.PositiveIntegerField("sahifalar soni", default=0, editable=False)
+    downloadable = models.BooleanField("yuklab olish mumkin", default=False)
+
+    class Meta:
+        verbose_name = "PDF"
+        verbose_name_plural = "PDF'lar"
+
+    def clean(self):
+        if self.file:
+            try:
+                self.page_count = count_pdf_pages(self.file)
+            except Exception:  # noqa: BLE001 — buzilgan / shifrlangan PDF
+                raise ValidationError({"file": "PDF o'qilmadi — fayl buzilgan yoki parol bilan himoyalangan."})
+
+    def save(self, *args, **kwargs):
+        if self.file and not self.page_count:
+            self.page_count = count_pdf_pages(self.file)
+        super().save(*args, **kwargs)
+
+
+class Slide(Ordered):
+    lesson = models.ForeignKey(Lesson, verbose_name="dars", on_delete=models.CASCADE, related_name="slides")
+    image = models.ImageField("rasm", upload_to="lessons/slides/", validators=[FileExtensionValidator(IMAGE_EXTENSIONS)])
+    note = models.TextField("izoh", blank=True)
+
+    class Meta(Ordered.Meta):
+        verbose_name = "slayd"
+        verbose_name_plural = "slaydlar"
+
+    def __str__(self):
+        return f"{self.lesson} — {self.order}"
+
+
+class LessonZoom(Material):
+    """Jonli dars: kurs darajasida faqat davomiyligi va rejasi.
+
+    Sanasi, havolasi, kodi va yozuvi — har guruhda alohida (6-bosqich).
+    """
+
+    lesson = models.OneToOneField(Lesson, verbose_name="dars", primary_key=True, on_delete=models.CASCADE, related_name="zoom")
+    duration_min = models.PositiveIntegerField("davomiyligi (daqiqa)", default=90)
+    agenda = models.TextField("dars rejasi", blank=True)
+
+    class Meta:
+        verbose_name = "jonli dars"
+        verbose_name_plural = "jonli darslar"
+
+
+class VideoSource(models.TextChoices):
+    UPLOAD = "upload", "Fayl yuklandi"
+    URL = "url", "Tashqi havola"
+
+
+class LessonVideo(Material):
+    lesson = models.OneToOneField(Lesson, verbose_name="dars", primary_key=True, on_delete=models.CASCADE, related_name="video")
+    source = models.CharField("manbasi", max_length=6, choices=VideoSource.choices, default=VideoSource.UPLOAD)
+    file = models.FileField(
+        "video fayl", upload_to="lessons/videos/", blank=True, validators=[FileExtensionValidator(VIDEO_EXTENSIONS)]
+    )
+    url = models.URLField("video havola", blank=True)
+    poster = models.ImageField(
+        "muqova kadri", upload_to="lessons/posters/", blank=True, validators=[FileExtensionValidator(IMAGE_EXTENSIONS)]
+    )
+    duration_sec = models.PositiveIntegerField(
+        "uzunligi (soniya)", validators=[MinValueValidator(1)], help_text="Ko'rilgan foiz shundan hisoblanadi."
+    )
+    min_watch_pct = models.PositiveIntegerField(
+        "kamida ko'rish (%)", default=95, validators=[MinValueValidator(1), MaxValueValidator(100)]
+    )
+    no_seek = models.BooleanField("oldinga o'tkazib bo'lmaydi", default=True)
+
+    class Meta:
+        verbose_name = "video"
+        verbose_name_plural = "videolar"
+
+    def clean(self):
+        if self.source == VideoSource.UPLOAD and not self.file:
+            raise ValidationError({"file": "Video faylni yuklang."})
+        if self.source == VideoSource.URL and not self.url:
+            raise ValidationError({"url": "Video havolasini kiriting."})
+
+
+class LessonQuiz(Material):
+    """Dars ichidagi kichik test (MultiQuiz). Bali o'tishga ta'sir qilmaydi — topshirilsa bas."""
+
+    lesson = models.OneToOneField(Lesson, verbose_name="dars", primary_key=True, on_delete=models.CASCADE, related_name="quiz")
+    instructions = models.CharField("ko'rsatma", max_length=500, blank=True)
+    show_answers = models.BooleanField("topshirgach to'g'ri javoblarni ko'rsatish", default=True)
+    retake = models.BooleanField("qayta topshirish mumkin", default=False)
+
+    class Meta:
+        verbose_name = "kichik test"
+        verbose_name_plural = "kichik testlar"
+
+
+class QuizQuestionKind(models.TextChoices):
+    SINGLE = "single", "Bitta javob"
+    MULTI = "multi", "Bir nechta javob"
+    MATCH = "match", "Moslashtirish"
+    SHORT = "short", "Qisqa javob"
+
+
+class QuizQuestion(Ordered):
+    quiz = models.ForeignKey(LessonQuiz, verbose_name="kichik test", on_delete=models.CASCADE, related_name="questions")
+    kind = models.CharField("turi", max_length=6, choices=QuizQuestionKind.choices, default=QuizQuestionKind.SINGLE)
+    text = models.TextField("savol")
+    explain = models.TextField("izoh (topshirgach)", blank=True)
+    answer_text = models.CharField(
+        "to'g'ri javob (qisqa javob uchun)", max_length=255, blank=True,
+        help_text="Katta-kichik harf va bo'shliqlar hisobga olinmaydi.",
+    )
+
+    class Meta(Ordered.Meta):
+        verbose_name = "kichik test savoli"
+        verbose_name_plural = "kichik test savollari"
+
+    def __str__(self):
+        return self.text[:80]
+
+    def clean(self):
+        if self.kind == QuizQuestionKind.SHORT and not self.answer_text.strip():
+            raise ValidationError({"answer_text": "Qisqa javobli savol uchun to'g'ri javobni yozing."})
+
+
+class QuizOption(Ordered):
+    question = models.ForeignKey(QuizQuestion, verbose_name="savol", on_delete=models.CASCADE, related_name="options")
+    text = models.CharField("variant", max_length=500)
+    is_correct = models.BooleanField("to'g'ri", default=False)
+    match_key = models.CharField(
+        "juftligi (moslashtirish)", max_length=255, blank=True,
+        help_text="Moslashtirishda: chap tomon — variant matni, o'ng tomon — shu maydon.",
+    )
+
+    class Meta(Ordered.Meta):
+        verbose_name = "variant"
+        verbose_name_plural = "variantlar"
+
+    def __str__(self):
+        return self.text
+
+
+DEFAULT_LEVELS = "A2, B1, B2, C1"
+
+
+def level_list(value):
+    return [level.strip() for level in (value or "").split(",") if level.strip()]
+
+
+class LessonAssignment(Material):
+    """Topshiriq: qismlar (namuna yozuv/rasm/fayl) — nomzod har qismga daraja va izoh yuboradi."""
+
+    lesson = models.OneToOneField(Lesson, verbose_name="dars", primary_key=True, on_delete=models.CASCADE, related_name="assignment")
+    instructions = models.TextField("topshiriq sharti", blank=True)
+    levels = models.CharField(
+        "darajalar", max_length=100, default=DEFAULT_LEVELS, help_text="Vergul bilan, pastdan yuqoriga."
+    )
+    needs_review = models.BooleanField(
+        "mentor qabul qilishi shart", default=False,
+        help_text="Belgilansa — mentor qabul qilmaguncha dars tugagan hisoblanmaydi.",
+    )
+    max_file_mb = models.PositiveIntegerField("qism fayllari chegarasi (MB)", default=500)
+
+    class Meta:
+        verbose_name = "topshiriq"
+        verbose_name_plural = "topshiriqlar"
 
     @property
     def level_list(self):
-        return [level.strip() for level in self.levels.split(",") if level.strip()]
+        return level_list(self.levels)
 
     def clean(self):
-        errors = {}
-        if self.kind == LessonKind.VIDEO:
-            if not self.video and not self.video_url:
-                errors["video"] = "Video dars uchun fayl yoki havola kerak."
-            if not self.duration:
-                errors["duration"] = "Video uzunligini kiriting — 95% shart shundan hisoblanadi."
-        if self.kind == LessonKind.DISCUSSION and not self.prompt.strip():
-            errors["prompt"] = "Muhokama uchun savol kerak."
-        if self.kind == LessonKind.RATING and len(self.level_list) < 2:
-            errors["levels"] = "Kamida ikkita daraja kerak (masalan: A2, B1, B2, C1)."
-        if errors:
-            raise ValidationError(errors)
+        if len(self.level_list) < 2:
+            raise ValidationError({"levels": "Kamida ikkita daraja kerak (masalan: A2, B1, B2, C1)."})
 
 
-class BlockKind(models.TextChoices):
-    PARAGRAPH = "paragraph", "Xatboshi"
-    CALLOUT = "callout", "Ajratilgan izoh"
-
-
-class TranscriptBlock(Ordered):
-    """Dars ostidagi matn: konspekt, o'qish materiali, topshiriq sharti."""
-
-    lesson = models.ForeignKey(Lesson, verbose_name="dars", on_delete=models.CASCADE, related_name="blocks")
-    kind = models.CharField(
-        "turi", max_length=10, choices=BlockKind.choices, default=BlockKind.PARAGRAPH
+class AssignmentPart(Ordered):
+    assignment = models.ForeignKey(
+        LessonAssignment, verbose_name="topshiriq", on_delete=models.CASCADE, related_name="parts"
     )
-    title = models.CharField("sarlavha", max_length=255, blank=True, help_text="Faqat izoh uchun.")
-    text = models.TextField("matn")
-
-    class Meta(Ordered.Meta):
-        verbose_name = "matn bloki"
-        verbose_name_plural = "matn bloklari"
-
-    def __str__(self):
-        return self.title or self.text[:60]
-
-
-class RatingSample(Ordered):
-    """Baholash mashqi yoki uy vazifasidagi yozuv (nomzod javobi)."""
-
-    lesson = models.ForeignKey(Lesson, verbose_name="dars", on_delete=models.CASCADE, related_name="samples")
     title = models.CharField("nomi", max_length=255)
-    prompt = models.TextField("topshiriq kartasi", blank=True)
-    audio = models.FileField(
-        "audio",
-        upload_to="lessons/samples/",
-        blank=True,
-        validators=[FileExtensionValidator(AUDIO_EXTENSIONS)],
-    )
-    audio_url = models.URLField("audio havola", blank=True)
+    instruction = models.TextField("ko'rsatma", blank=True)
     expert_level = models.CharField(
-        "ekspert bahosi",
-        max_length=10,
-        blank=True,
-        help_text="Nomzod baholab bo'lgach ko'rsatiladi; oldin hech qachon yuborilmaydi.",
+        "ekspert bahosi", max_length=10, blank=True,
+        help_text="Nomzod javob yubormaguncha hech qachon ko'rsatilmaydi.",
     )
 
     class Meta(Ordered.Meta):
-        verbose_name = "namuna"
-        verbose_name_plural = "namunalar"
+        verbose_name = "topshiriq qismi"
+        verbose_name_plural = "topshiriq qismlari"
 
     def __str__(self):
         return self.title
 
+    def clean(self):
+        if self.expert_level and self.assignment_id and self.expert_level not in self.assignment.level_list:
+            raise ValidationError({"expert_level": f"Darajalardan biri bo'lsin: {self.assignment.levels}."})
 
-class Quiz(BaseModel):
-    """Bo'lim testi. Sozlamalari (vaqt, chegara, urinishlar) shu yerda — admin boshqaradi."""
 
-    module = models.OneToOneField(
-        Module, verbose_name="bo'lim", on_delete=models.CASCADE, related_name="quiz"
-    )
+class MediaKind(models.TextChoices):
+    AUDIO = "audio", "Audio"
+    VIDEO = "video", "Video"
+    IMAGE = "image", "Rasm"
+    FILE = "file", "Fayl (yuklab olish)"
+
+
+MEDIA_EXTENSIONS = {
+    MediaKind.AUDIO: AUDIO_EXTENSIONS,
+    MediaKind.VIDEO: VIDEO_EXTENSIONS,
+    MediaKind.IMAGE: IMAGE_EXTENSIONS,
+    MediaKind.FILE: TASK_FILE_EXTENSIONS,
+}
+
+
+class PartMedia(Ordered):
+    part = models.ForeignKey(AssignmentPart, verbose_name="qism", on_delete=models.CASCADE, related_name="media")
+    kind = models.CharField("turi", max_length=5, choices=MediaKind.choices)
+    file = models.FileField("fayl", upload_to="lessons/tasks/")
+
+    class Meta(Ordered.Meta):
+        verbose_name = "qism fayli"
+        verbose_name_plural = "qism fayllari"
+
+    def __str__(self):
+        return self.file.name.rsplit("/", 1)[-1] if self.file else self.get_kind_display()
+
+    def clean(self):
+        if self.file and self.kind:
+            extension = self.file.name.rsplit(".", 1)[-1].lower()
+            allowed = MEDIA_EXTENSIONS[self.kind]
+            if extension not in allowed:
+                raise ValidationError({"file": f"{self.get_kind_display()} uchun: {', '.join(allowed)}."})
+            limit = self.part.assignment.max_file_mb if self.part_id else None
+            if limit and self.file.size > limit * 1024 * 1024:
+                raise ValidationError({"file": f"Fayl {limit} MB dan katta bo'lmasin."})
+
+
+class Exam(BaseModel):
+    """Bo'lim nazorati (modul testi). Nomzod ilovasida `quiz` deb ataladi (`examId` = quizId)."""
+
+    module = models.OneToOneField(Module, verbose_name="bo'lim", on_delete=models.CASCADE, related_name="exam")
     title = models.CharField("nomi", max_length=255, blank=True, help_text="Bo'sh bo'lsa bo'lim nomi.")
-    time_limit = models.PositiveIntegerField("vaqt (daqiqa)", default=35, validators=[MinValueValidator(1)])
-    pass_score = models.PositiveIntegerField(
-        "o'tish chegarasi (%)", default=75, validators=[MinValueValidator(1), MaxValueValidator(100)]
-    )
-    attempts_allowed = models.PositiveIntegerField(
-        "urinishlar soni",
-        default=3,
-        validators=[MinValueValidator(1)],
-        help_text="Shundan keyin ham o'tolmasa — nomzod kursdan qoladi.",
-    )
     question_count = models.PositiveIntegerField(
-        "savollar soni",
-        null=True,
-        blank=True,
-        default=25,
-        help_text="Har urinishda bazadan shuncha savol tasodifiy tanlanadi. Bo'sh — barchasi.",
+        "savollar soni", default=25, validators=[MinValueValidator(1)],
+        help_text="Har urinishda bankdagi faol savollardan shuncha tasodifiy tanlanadi.",
     )
+    time_limit_min = models.PositiveIntegerField("vaqt (daqiqa)", default=30, validators=[MinValueValidator(1)])
+    attempts = models.PositiveIntegerField(
+        "urinishlar soni", default=3, validators=[MinValueValidator(1)],
+        help_text="Tugasa — bo'lim materiallarini qayta ko'radi va yana shuncha urinish beriladi.",
+    )
+    pass_score = models.PositiveIntegerField(
+        "o'tish bali (%)", default=70, validators=[MinValueValidator(1), MaxValueValidator(100)]
+    )
+    shuffle_questions = models.BooleanField("savollarni aralashtirish", default=True)
+    shuffle_options = models.BooleanField("variantlarni aralashtirish", default=True)
+    no_return = models.BooleanField("javob berilgan savolga qaytib bo'lmaydi", default=True)
 
     class Meta:
         verbose_name = "bo'lim testi"
@@ -319,20 +542,28 @@ class Quiz(BaseModel):
         return self.title or self.module.title
 
 
-class Question(Ordered):
-    quiz = models.ForeignKey(Quiz, verbose_name="test", on_delete=models.CASCADE, related_name="questions")
+class Difficulty(models.TextChoices):
+    EASY = "easy", "Oson"
+    MEDIUM = "medium", "O'rta"
+    HARD = "hard", "Qiyin"
+
+
+class ExamQuestion(Ordered):
+    exam = models.ForeignKey(Exam, verbose_name="test", on_delete=models.CASCADE, related_name="bank")
     text = models.TextField("savol")
+    difficulty = models.CharField("qiyinligi", max_length=6, choices=Difficulty.choices, default=Difficulty.MEDIUM)
+    active = models.BooleanField("faol", default=True, help_text="Nofaol savol urinishlarga tushmaydi.")
 
     class Meta(Ordered.Meta):
-        verbose_name = "savol"
-        verbose_name_plural = "savollar"
+        verbose_name = "test savoli"
+        verbose_name_plural = "test savollari (bank)"
 
     def __str__(self):
         return self.text[:80]
 
 
-class Option(Ordered):
-    question = models.ForeignKey(Question, verbose_name="savol", on_delete=models.CASCADE, related_name="options")
+class ExamOption(Ordered):
+    question = models.ForeignKey(ExamQuestion, verbose_name="savol", on_delete=models.CASCADE, related_name="options")
     text = models.CharField("variant", max_length=500)
     is_correct = models.BooleanField("to'g'ri", default=False)
 

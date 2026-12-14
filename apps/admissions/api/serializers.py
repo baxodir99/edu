@@ -10,6 +10,7 @@ from ..services.applications import note_for
 
 class GroupSerializer(serializers.ModelSerializer):
     course_id = serializers.UUIDField(source="course.id")
+    price = serializers.IntegerField(source="course.price", help_text="Kurs narxi (so'm).")
     seats_left = serializers.SerializerMethodField()
     admission_open = serializers.SerializerMethodField()
 
@@ -40,6 +41,8 @@ class ApplicationCreateSerializer(serializers.Serializer):
 
 
 class ApplicationGroupSerializer(serializers.ModelSerializer):
+    price = serializers.IntegerField(source="course.price", help_text="Kurs narxi (so'm).")
+
     class Meta:
         model = CourseGroup
         fields = ("id", "title", "starts_on", "ends_on", "price")

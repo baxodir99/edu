@@ -20,25 +20,35 @@ yangilanadi; to'liq va jonli tavsif — Swagger: `/api/docs/`.
 
 ### Xato formati
 
-Har qanday xato (4xx) bir xil ko'rinishda:
+Har qanday xato (4xx/5xx) bir xil ko'rinishda (EduFlow spetsifikatsiyasi, 7-bo'lim):
 
 ```json
 {
-  "detail": "Kod noto'g'ri.",
-  "code": "invalid_code",
-  "fields": { "smsCode": ["Kod noto'g'ri."] }
+  "error": {
+    "code": "INVALID_CODE",
+    "message": "Kod noto'g'ri.",
+    "details": { "fields": { "smsCode": ["Kod noto'g'ri."] }, "attemptsLeft": 4 }
+  }
 }
 ```
 
-- `detail` — foydalanuvchiga ko'rsatsa bo'ladigan matn (o'zbekcha).
-- `code` — frontend shart tekshirishi uchun.
-- `fields` — faqat forma xatolarida; kalitlar so'rovdagi maydon nomlari.
-- Ba'zi xatolarda qo'shimcha maydon bor, masalan `retryAfter` (soniya).
+- `message` — foydalanuvchiga to'g'ridan-to'g'ri ko'rsatiladigan matn (o'zbekcha).
+- `code` — KATTA_HARF, frontend shart tekshirishi uchun.
+- `details` — har doim obyekt (bo'sh bo'lishi mumkin):
+  - `fields` — faqat forma xatolarida; kalitlar so'rovdagi maydon nomlari;
+  - qo'shimchalar: `retryAfter` (soniya), `attemptsLeft` va h.k.
 
-Umumiy kodlar: `validation_error` (400), `not_authenticated` (401),
-`token_not_valid` (401), `permission_denied` (403), `not_found` (404),
-`throttled` / `too_many_attempts` (429, `retryAfter` bilan),
-`service_unavailable` (503 — tashqi tizim javob bermadi).
+HTTP kodlari: 400 validatsiya, 401 kirish kerak, 403 ruxsat yo'q, 404 topilmadi,
+409 holat to'qnashuvi (allaqachon bor, guruh to'la), 422 biznes qoidasi (dars yopiq,
+urinishlar tugagan), 429 juda ko'p so'rov, 503 tashqi tizim javob bermadi.
+
+Umumiy kodlar: `VALIDATION_ERROR` (400), `NOT_AUTHENTICATED` (401),
+`TOKEN_NOT_VALID` (401), `PERMISSION_DENIED` (403), `NOT_FOUND` (404),
+`THROTTLED` / `TOO_MANY_ATTEMPTS` (429, `details.retryAfter` bilan),
+`SERVICE_UNAVAILABLE` (503).
+
+Hujjatning qolgan qismida kodlar qisqalik uchun kichik harf bilan yozilgan bo'lishi
+mumkin — javobda ular doim KATTA harfda.
 
 ### Tokenlar
 
@@ -205,7 +215,7 @@ tasdiqlash** (yuborishdan oldin).
 
 ---
 
-## 2-bosqich: kurs kontenti ✅ (2026-12-12)
+## 2-bosqich: kurs kontenti ✅ (2026-12-12; 2026-12-14 da EduFlow spetsifikatsiyasiga moslandi)
 
 Hozir frontendda kurslar `entities/course/model/courses.ts` dagi massivdan
 olinadi. Endi ular shu ikki so'rovdan keladi. Ikkalasi ham ochiq (token kerak
@@ -224,6 +234,7 @@ Filtrlar (ixtiyoriy): `?category=Gapirish`, `?access=group|open`.
   "title": "Gapirish ko'nikmasini baholash",
   "category": "Gapirish",
   "access": "group",
+  "price": 1200000,
   "cover": "https://<server>/media/courses/covers/a.jpg",
   "level": "Malaka oshirish",
   "mentor": { "name": "…", "role": "…", "bio": "…", "photo": null },
@@ -240,6 +251,8 @@ Filtrlar (ixtiyoriy): `?category=Gapirish`, `?access=group|open`.
 - `access`: `group` — pullik, guruhga ariza va to'lov bilan (3–4-bosqich);
   `open` — tekin, nomzod o'zi yoziladi. Frontenddagi `Course` turida bu maydon
   yo'q — qo'shilishi kerak.
+- `price` — kurs narxi, so'mda (0 — bepul). Narx kursda (dastur yaratilganda
+  belgilanadi), guruhda emas; guruh invoice'i shu narxda ochiladi.
 - `certificate` — `access` dan kelib chiqadi: tekin kursda sertifikat yo'q.
 - `cover`, `mentor.photo` — yuklanmagan bo'lsa `null` (frontend o'z rasmini ko'rsatadi).
 - `students` — hozircha `0`; 5-bosqichda haqiqiy son.
@@ -264,7 +277,7 @@ Katalog kartasidagi hamma maydonlar, qo'shimcha:
     "duration": "2 soat",
     "examId": "7d11…",
     "lessons": [
-      { "id": "6b98…", "number": "1.1", "kind": "video", "title": "Kirish", "duration": 600 }
+      { "id": "6b98…", "number": "1.1", "type": "zoom_video", "title": "Kirish", "durationMin": 10 }
     ]
   }]
 }
@@ -272,15 +285,16 @@ Katalog kartasidagi hamma maydonlar, qo'shimcha:
 
 - `404 not_found` — kurs yo'q, saytda ko'rinmaydi yoki id noto'g'ri.
 - `curriculum[].examId` — bo'lim testi; test kiritilmagan bo'limda `null`.
-- `lessons[].kind`: `video` | `reading` | `rating` | `discussion` | `homework` | `live`.
-- `duration` (dars) — soniya; `duration` (bo'lim) — tayyor matn.
-- **Muhim farq:** kurs sahifasida dars **mazmuni yo'q** — faqat reja (raqam,
-  turi, nomi, davomiyligi). `videoUrl`, `transcript`, `samples`, `levels`,
-  `prompt`, `startsAt`/`joinUrl` kursga yozilgan nomzodga alohida so'rov bilan
-  beriladi (5-bosqich: `GET /courses/{courseId}/lessons/{lessonId}`). Sabab:
-  pullik kurs videolari va baholash namunalari ochiq bo'lmasligi kerak.
-  Frontenddagi `LessonPage` darsni `course.curriculum` dan emas, shu so'rovdan
-  olishi kerak bo'ladi.
+- `lessons[].type` (EduFlow spetsifikatsiyasi, 4.2): `text` | `pdf` | `slides` | `zoom`
+  (jonli dars) | `zoom_video` (video dars) | `quiz` (dars ichidagi kichik test) | `task`
+  (topshiriq: namunalarni baholash, uy vazifasi). `newD` dagi eski turlardan moslik:
+  `video`→`zoom_video`, `reading`→`text`, `live`→`zoom`, `rating`/`homework`→`task`;
+  `discussion` olib tashlandi (foydalanuvchi qarori, 2026-12-14).
+- `durationMin` (dars) — taxminiy daqiqa; `duration` (bo'lim) — tayyor matn.
+- **Muhim:** kurs sahifasida dars **mazmuni yo'q** — faqat reja (raqam, turi,
+  nomi, davomiyligi). Video, matn, PDF, slaydlar, savollar, topshiriq qismlari —
+  kursga yozilgan nomzodga, dars ochiq bo'lsagina:
+  `GET /courses/{courseId}/lessons/{lessonId}/material` (7-bosqich).
 - Jonli dars vaqti va havolasi kursda emas, **guruhda** belgilanadi (har
   guruhning Zoom vaqti boshqa) — 3/6-bosqich.
 
@@ -307,6 +321,7 @@ Tekin kursda ariza yo'q — `POST /courses/{courseId}/enroll`.
 - `admissionOpen` — qabul sanasi ichida **va** joy bor. `false` bo'lsa tugma
   o'chiq; qachon ochilishini `admissionOpensAt` dan ko'rsatsa bo'ladi.
 - `seatsLeft` — o'rinlar minus **to'laganlar** soni (tasdiqlanganlar emas).
+- `price` — qulaylik uchun kurs narxi (2026-12-14 dan narx kursda turadi, guruhda emas).
 - Frontendda hozir guruh tanlash sahifasi yo'q — qo'shilishi kerak.
 
 ### Ariza formasi — `GET /applicant/profile` (token)
@@ -421,7 +436,8 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 5. O'qish | `GET /courses/{courseId}/lessons/{lessonId}` (dars mazmuni), `GET /enrollments`, `GET /courses/{courseId}/enrollment`, `PATCH /courses/{courseId}/lessons/{lessonId}/progress`, `POST …/lessons/{lessonId}/complete`, `GET/POST …/lessons/{lessonId}/submission`, `GET/POST …/lessons/{lessonId}/posts`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
+| 6. Guruh va qabul | guruhga mentor va bo'limlar jadvali; o'rin qo'shilganda qayta ochilish; "qayta to'lov olish" |
+| 7. O'qish | `GET …/lessons/{lessonId}/material`, `GET /enrollments`, `GET /courses/{courseId}/enrollment`, `PATCH /courses/{courseId}/lessons/{lessonId}/progress`, `POST …/lessons/{lessonId}/complete`, `GET/POST …/lessons/{lessonId}/check` (kichik test), `GET/POST …/lessons/{lessonId}/submission`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
 | 7. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
 | 8. Qolganlar | `GET /me/stats`, `GET/PATCH /me/notifications` |
 

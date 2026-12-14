@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Role, User
 
 from ..management.commands import seed_demo
-from ..models import Course, Lesson, Option, Question
+from ..models import Course, ExamOption, ExamQuestion, Lesson, LessonPdf, Slide
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
@@ -24,15 +24,21 @@ class SeedDemoTests(TestCase):
         call_command("seed_demo", force=True, stdout=io.StringIO())
         self.assertEqual(Course.objects.count(), 3)
         self.assertEqual(User.objects.filter(role=Role.MENTOR).count(), 3)
-        self.assertEqual(set(Lesson.objects.values_list("kind", flat=True)),
-                         {"video", "reading", "rating", "discussion", "homework", "live"})
-        # tekin kursda jonli dars va baholash yo'q
+        self.assertEqual(set(Lesson.objects.values_list("type", flat=True)),
+                         {"zoom_video", "text", "pdf", "slides", "quiz", "task", "zoom"})
+        # har darsning materiali bor
+        self.assertFalse([lesson for lesson in Lesson.objects.all() if lesson.material is None])
+        # tekin kursda jonli dars va topshiriq yo'q
         free = Course.objects.get(access="open")
-        self.assertFalse(Lesson.objects.filter(module__course=free, kind__in=["live", "rating"]).exists())
+        self.assertFalse(Lesson.objects.filter(module__course=free, type__in=["zoom", "task"]).exists())
+        self.assertEqual(free.price, 0)
+        self.assertTrue(all(c.price > 0 for c in Course.objects.filter(access="group")))
         # har savolda bitta to'g'ri variant
-        for question in Question.objects.all():
+        for question in ExamQuestion.objects.all():
             self.assertEqual(question.options.filter(is_correct=True).count(), 1)
-        self.assertEqual(Option.objects.count(), Question.objects.count() * 4)
+        self.assertEqual(ExamOption.objects.count(), ExamQuestion.objects.count() * 4)
+        self.assertTrue(all(pdf.page_count > 1 for pdf in LessonPdf.objects.all()))
+        self.assertTrue(Slide.objects.exists())
 
         from apps.admissions.models import Application, CourseGroup
         from apps.learning.models import Enrollment

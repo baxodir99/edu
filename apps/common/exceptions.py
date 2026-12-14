@@ -1,4 +1,10 @@
-"""Barcha xatolar bitta formatda: {"detail", "code", "fields"} (+ ixtiyoriy qo'shimchalar).
+"""Barcha xatolar bitta formatda (EduFlow spetsifikatsiyasi, 7-bo'lim):
+
+    {"error": {"code": "LESSON_LOCKED", "message": "...", "details": {...}}}
+
+- `code` — KATTA_HARF; servislar ichida snake_case yoziladi, javobda katta harfga o'tadi.
+- `message` — o'zbekcha, frontend to'g'ridan-to'g'ri ko'rsatadi.
+- `details` — har doim obyekt: forma xatolarida `fields`, ba'zan `retryAfter` va h.k.
 
 docs/API.md dagi "Xato formati" bo'limi shu faylga tayanadi.
 """
@@ -45,6 +51,10 @@ def _first_code(detail):
     return getattr(detail, "code", None)
 
 
+def error_body(code, message, details=None):
+    return {"error": {"code": str(code).upper(), "message": message, "details": details or {}}}
+
+
 def exception_handler(exc, context):
     # Django'ning o'z xatolari (get_object_or_404 va h.k.) — DRF ko'rinishiga
     if isinstance(exc, Http404):
@@ -55,31 +65,30 @@ def exception_handler(exc, context):
     if response is None:
         return None
 
-    body = {"detail": None, "code": None, "fields": None}
-
+    details = {}
     if isinstance(exc, ApiError):
-        body.update(detail=str(exc.detail), code=exc.detail.code)
+        code, message = exc.detail.code, str(exc.detail)
         if exc.fields:
-            body["fields"] = camelize(exc.fields)
-        body.update(camelize(exc.extra))
+            details["fields"] = camelize(exc.fields)
+        details.update(camelize(exc.extra))
     elif isinstance(exc, exceptions.ValidationError):
         detail = exc.detail if isinstance(exc.detail, dict) else {"non_field_errors": exc.detail}
         fields = {k: [str(m) for m in (v if isinstance(v, list) else [v])] for k, v in detail.items()}
         non_field = fields.pop("non_field_errors", None)
-        body["code"] = "validation_error"
-        body["detail"] = non_field[0] if non_field else DEFAULT_MESSAGES["validation_error"]
-        body["fields"] = camelize(fields) or None
+        code = "validation_error"
+        message = non_field[0] if non_field else DEFAULT_MESSAGES["validation_error"]
+        if fields:
+            details["fields"] = camelize(fields)
     else:
         code = _first_code(exc.detail) or getattr(exc, "default_code", "error")
         if code == "authentication_failed" and response.status_code == 401:
             code = "not_authenticated"
-        body["code"] = code
-        body["detail"] = DEFAULT_MESSAGES.get(code) or str(exc.detail)
+        message = DEFAULT_MESSAGES.get(code) or str(exc.detail)
         if isinstance(exc, exceptions.Throttled) and exc.wait:
-            body["retryAfter"] = int(exc.wait) + 1
+            details["retryAfter"] = int(exc.wait) + 1
 
     # simplejwt: muddati o'tgan / soxta token
     if getattr(exc, "default_code", None) == "token_not_valid":
-        body.update(code="token_not_valid", detail="Sessiya muddati tugagan. Qaytadan kiring.")
+        code, message = "token_not_valid", "Sessiya muddati tugagan. Qaytadan kiring."
 
-    return Response(body, status=response.status_code, headers=response.headers)
+    return Response(error_body(code, message, details), status=response.status_code, headers=response.headers)
