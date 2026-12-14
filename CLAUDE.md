@@ -60,7 +60,8 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna
 | 4. To'lov | ✅ 2026-12-12 — branch `phase-4-payments`; 116 test, qamrov 97% |
 | 5. Kontent (spets bo'yicha) | ✅ 2026-12-14 — branch `phase-5-content`, `main` ga 970c416; 123 test, qamrov 98% |
 | 6. Guruh va qabul | ✅ 2026-12-14 — branch `phase-6-groups`, `main` ga f859122; 142 test, qamrov 98% |
-| 7. O'qish mexanizmi | ⏳ recompute, progress, material, test, topshiriq |
+| 7a. O'qish: zanjir, material, progress | 🔄 2026-12-14 — branch `phase-7a-learning`; 160 test, qamrov 98%. Commit qilinmagan |
+| 7b. Kichik test, topshiriq, bo'lim testi, qayta ko'rish sikli | ⏳ |
 | 8. Zoom | keyinroq (API yo'q — admin havolani qo'lda qo'yadi) |
 | 9. Admin API `/api/admin/v1` | ⏳ (frontendini boshqa odam yozadi) |
 | 10. Sertifikat · 11. Infra | ⏳ |
@@ -82,6 +83,9 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna
   Darslar tartibi (Zoom bo'lim boshidami/oxiridami) — admin kiritgan tartib; spets/newD bo'yicha.
 - Guruhda bir nechta mentor (`CourseGroup.mentors`); kurs mentori — muallif.
 - Bo'lim testi: urinishlar tugasa materiallar qayta, yana shuncha urinish — guruh tugaguncha.
+  Qayta boshlanadi: video, matn, PDF, slaydlar; kichik test/topshiriq javoblari va jonli dars saqlanadi.
+- TASK: javob yuborgani yetarli (needs_review bo'lsa ham) — zanjir mentorni kutmaydi.
+- QUIZ: o'tish foizi sozlanadigan (standart 70%); past bo'lsa qayta yechadi (spetsdagi "topshirsa bo'ldi" emas).
 - Avtomatik chiqarish yo'q: kurs oxirida admin "sertifikat beriladi/yo'q" belgilaydi.
 - OneID, Zoom API, S3, Celery — keyinroq. Diplom/mehnat — yo'q.
 
@@ -113,6 +117,16 @@ Commit/push — faqat foydalanuvchi aytganda.
   guruhlarga). Qo'lda yaratilmaydi/o'chirilmaydi (admin'da add/delete yo'q).
 - "O'tkazildi" belgisini olib tashlash mumkin, lekin 7-bosqichda ochilib ketgan darslar qayta
   qulflanmaydi.
+- O'qish holati (locked/current/completed) bazada SAQLANMAYDI — har so'rovda
+  `learning/services/progress.recompute()`. Bazada faqat iz: `LessonProgress` (`opened_at` — qayta
+  yopilmaslik, `completed_at` — bajarilgan qoladi, video/PDF/slayd hisoblagichlari, `read_at`).
+  Yangi dars turi yoki shart qo'shilsa — `is_done()` ga.
+- 7b uchun ilgaklar: `_quiz_done`, `_task_done`, `_exam_state` (hozir False / available) — shu
+  funksiyalar to'ldiriladi, zanjir kodiga tegilmaydi.
+- Material kiritilmagan dars zanjirni TO'SMAYDI (kontent xatosi nomzodni to'xtatmasin); bankda faol
+  savoli yo'q bo'lim testi ham to'smaydi.
+- Video: `_add_watched` — oshish real vaqt bilan cheklangan (+2 s, birinchi so'rov 15 s), ortig'i qirqiladi.
+- `GET` so'rovlari ham `opened_at/completed_at` yozadi (recompute on read — spets bo'yicha).
 - Qayta invoice huquqi: `Application.approved_at` (avtomatik rad etilganda ham saqlanadi) +
   `closed_reason` (`full`/`closed`/`expired`; admin rad etsa bo'sh). Faqat
   `invoices._auto_reject()` sabab yozadi. Shartlar — `applications.reinvoice_blocker()`.
@@ -151,3 +165,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-12 | Diplom/mehnat hujjatlari olib tashlandi (foydalanuvchi: hozircha kerak emas). 3-bosqich `main` ga (df25652). 4-bosqich (`phase-4-payments`): `apps/payments` — Invoice; `integrations/billing.py` (registration'dagi birdarcha shlyuzi: login/invoice-create/check); approve → invoice, reject → bekor; `mark_paid` → `paid_at` + Enrollment, joy to'lsa guruh yopiladi; muddat (30 kun); webhook; `process_payments` cron; admin (tekshirish, qayta ochish, qo'lda to'langan); `GET /payments`, `mock-pay`; seed_demo ga invoice'lar |
 | 2026-12-14 | Dizayner spetsifikatsiyasi (`../EduFlow-backend-spec.md`) o'rganildi, farqlar foydalanuvchi bilan kelishildi (yuqorida). 5-bosqich (`phase-5-content`): xato formati spets bo'yicha; 7 dars turi + materiallar (matn/PDF/slaydlar/jonli/video/kichik test/topshiriq), bo'lim testi bank (qiyinlik, faol, aralashtirish, qaytib bo'lmaslik; standart 70%/30 daq); narx guruhdan kursga; o'rinlar soni majburiy; admin (turiga qarab material, Trix muharriri); `seed_demo` 7 tur bilan (PDF/slaydlar Pillow'da) |
 | 2026-12-14 | 5-bosqich `main` ga (970c416), push. 6-bosqich (`phase-6-groups`): foydalanuvchi bilan aniqlandi — guruhda bir nechta mentor; jonli dars guruhda 1 marta, mentor/admin "O'tkazildi" bosadi, qatnashmasa ham keyingisi ochiladi, yozuv ixtiyoriy; bo'lim sanalari yo'q (1-bo'lim `starts_on` da). Qilindi: `CourseGroup.mentors`, `learning.LiveSession` + signals + admin (ro'yxat amallari, sahifada "O'tkazildi"), `Application.approved_at/closed_reason`, `POST /applications/{id}/reinvoice`, `canReinvoice`, "joy ochildi" SMS admin saqlaganda; `seed_demo` ga davom etayotgan guruh (to'lgan, jonli darslar). Brauzerda tekshirildi: admin'da o'rin qo'shilsa SMS → API'da `canReinvoice` → qayta invoice, eski `cancelled` tarixda |
+| 2026-12-14 | 6-bosqich `main` ga (f859122), push. 7-bosqich qarorlari: TASK — yuborsa yetarli; QUIZ — o'tish foizi (standart 70%); qayta ko'rish sikli — video/matn/PDF/slaydlar; ikkiga bo'lindi. 7a (`phase-7a-learning`): `LessonProgress`, `services/progress.py` (recompute, video himoyasi, complete, material), 5 endpoint (`/enrollments`, `…/enrollment`, `…/progress`, `…/complete`, `…/material`), admin'da o'qish sahifasida progress. Jonli serverda tekshirildi: video 9999 → 15, yopiq dars 422, jonli dars havolasi orqada qolganga ham ochiq |
