@@ -98,6 +98,11 @@ NAVIGATION = [
                 "link": reverse_lazy("admin:admissions_coursegroup_changelist"),
             },
             {
+                "title": "Jonli darslar",
+                "icon": "videocam",
+                "link": reverse_lazy("admin:learning_livesession_changelist"),
+            },
+            {
                 "title": "Arizalar",
                 "icon": "assignment",
                 "link": reverse_lazy("admin:admissions_application_changelist"),

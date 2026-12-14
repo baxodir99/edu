@@ -42,11 +42,21 @@ class SeedDemoTests(TestCase):
 
         from apps.admissions.models import Application, CourseGroup
         from apps.learning.models import Enrollment
-        self.assertEqual(CourseGroup.objects.count(), 4)
+        self.assertEqual(CourseGroup.objects.count(), 5)
         self.assertEqual(set(Application.objects.values_list("status", flat=True)), {"pending", "approved", "rejected"})
-        self.assertEqual(Enrollment.objects.count(), 2)          # tekin kurs + to'langan guruh
+        self.assertEqual(Enrollment.objects.count(), 3)          # tekin kurs + 2 ta to'langan
         from apps.payments.models import Invoice
-        self.assertEqual(sorted(Invoice.objects.values_list("status", flat=True)), ["paid", "pending"])
+        self.assertEqual(sorted(Invoice.objects.values_list("status", flat=True)),
+                         ["cancelled", "paid", "paid", "pending"])
+        # guruhlarda mentor, davom etayotgan guruhda jonli darslar va "joy to'ldi" bilan yopilgan ariza
+        self.assertFalse(CourseGroup.objects.filter(mentors=None).exists())
+        running = CourseGroup.objects.get(title__contains="davom etmoqda")
+        sessions = running.live_sessions.order_by("lesson__module__order", "lesson__order")
+        self.assertGreater(sessions.count(), 1)
+        self.assertTrue(sessions[0].is_held)
+        self.assertTrue(sessions[1].join_url)
+        self.assertTrue(Application.objects.filter(group=running, closed_reason="full",
+                                                   approved_at__isnull=False).exists())
 
         body = APIClient().get("/api/v1/courses").json()
         self.assertEqual(len(body), 3)

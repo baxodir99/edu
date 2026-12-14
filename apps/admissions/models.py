@@ -26,6 +26,11 @@ class CourseGroup(BaseModel):
     admission_opens_at = models.DateTimeField("ariza qabuli boshlanadi")
     admission_closes_at = models.DateTimeField("ariza qabuli tugaydi")
     is_published = models.BooleanField("saytda ko'rinadi", default=False)
+    mentors = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, verbose_name="mentorlar", blank=True, related_name="mentored_groups",
+        limit_choices_to={"role": "mentor"},
+        help_text="Jonli darsni o'tkazadi, qatnashuv va topshiriqlarni tekshiradi. Bir nechta bo'lishi mumkin.",
+    )
 
     class Meta:
         verbose_name = "guruh"
@@ -65,6 +70,18 @@ class ApplicationStatus(models.TextChoices):
 ACTIVE_STATUSES = (ApplicationStatus.PENDING, ApplicationStatus.APPROVED)
 
 
+class CloseReason(models.TextChoices):
+    """Ariza nima sababdan avtomatik yopilgani. Admin rad etsa — bo'sh."""
+
+    FULL = "full", "Joylar to'ldi"
+    CLOSED = "closed", "Qabul muddati tugadi"
+    EXPIRED = "expired", "To'lov muddati o'tdi"
+
+
+# Shu sabab bilan yopilgan, ilgari tasdiqlangan ariza joy ochilsa qayta invoice oladi
+REOPENABLE = (CloseReason.FULL, CloseReason.CLOSED, CloseReason.EXPIRED)
+
+
 class Application(BaseModel):
     candidate = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name="nomzod", on_delete=models.PROTECT, related_name="applications"
@@ -83,6 +100,12 @@ class Application(BaseModel):
         null=True, blank=True, related_name="+",
     )
     reviewed_at = models.DateTimeField("ko'rib chiqilgan", null=True, blank=True)
+    approved_at = models.DateTimeField(
+        "tasdiqlangan", null=True, blank=True, editable=False,
+        help_text="Avtomatik rad etilganda ham saqlanadi — joy ochilsa qayta invoice olish huquqi shundan.",
+    )
+    closed_reason = models.CharField("avtomatik yopilish sababi", max_length=10, choices=CloseReason.choices,
+                                     blank=True, editable=False)
     paid_at = models.DateTimeField("to'langan", null=True, blank=True, editable=False)
 
     class Meta:

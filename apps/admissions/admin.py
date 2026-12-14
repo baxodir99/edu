@@ -13,6 +13,7 @@ from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
 from unfold.widgets import UnfoldAdminSelectWidget
 
+from apps.learning.models import LiveSession
 from apps.payments.models import Invoice
 
 from .files import private_url
@@ -20,18 +21,55 @@ from .models import Application, ApplicationStatus, CourseGroup
 from .services import applications as service
 
 
+class LiveSessionInline(TabularInline):
+    """Jonli darslar qatori avtomatik yaratiladi; admin vaqt, havola va yozuvni qo'yadi.
+    "O'tkazildi" — "Jonli darslar" sahifasidagi amal bilan."""
+
+    model = LiveSession
+    extra = 0
+    can_delete = False
+    fields = ("lesson_label", "starts_at", "join_url", "recording_url", "held")
+    readonly_fields = ("lesson_label", "held")
+    verbose_name_plural = "jonli darslar (o'tkazildi — \"Jonli darslar\" sahifasida)"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("lesson__module")
+
+    @admin.display(description="jonli dars")
+    def lesson_label(self, obj):
+        return f"{obj.lesson.module.order}-bo'lim · {obj.lesson.title}"
+
+    @admin.display(description="o'tkazildi", boolean=True)
+    def held(self, obj):
+        return obj.is_held
+
+
 @admin.register(CourseGroup)
 class CourseGroupAdmin(ModelAdmin):
+    inlines = [LiveSessionInline]
     list_display = ("title", "course", "starts_on", "ends_on", "seats", "pending_total",
                     "approved_total", "admission", "is_published")
     list_filter = ("course", "is_published")
     search_fields = ("title", "course__title")
-    autocomplete_fields = ("course",)
+    autocomplete_fields = ("course", "mentors")
     fieldsets = (
-        (None, {"fields": ("course", "title", "is_published")}),
+        (None, {"fields": ("course", "title", "is_published", "mentors")}),
         ("Sanalar", {"fields": ("starts_on", "ends_on", "admission_opens_at", "admission_closes_at")}),
-        ("O'rinlar", {"fields": ("capacity",)}),
+        ("O'rinlar", {"fields": ("capacity",),
+                      "description": "O'rin qo'shilsa yoki qabul muddati uzaytirilsa, joy to'lgani uchun yopilgan "
+                                     "(ilgari tasdiqlangan) nomzodlarga \"joy ochildi\" SMS ketadi."}),
     )
+
+    def save_model(self, request, obj, form, change):
+        old = CourseGroup.objects.filter(pk=obj.pk).values("capacity", "admission_closes_at").first() if change else None
+        super().save_model(request, obj, form, change)
+        if old:
+            sent = service.group_changed(obj, old["capacity"], old["admission_closes_at"])
+            if sent:
+                self.message_user(request, f"\"Joy ochildi\" SMS yuborildi: {sent} nomzod.", messages.INFO)
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("course").annotate(
@@ -112,10 +150,11 @@ class ApplicationAdmin(ModelAdmin):
     search_fields = ("candidate__full_name", "candidate__phone", "candidate__citizen__pinfl", "group__title")
     list_select_related = ("candidate", "group")
     readonly_fields = ("candidate_info", "group", "status", "certificate", "created_at",
-                       "reviewed_by", "reviewed_at", "paid_at")
+                       "reviewed_by", "reviewed_at", "approved_at", "closed_reason", "paid_at")
     fieldsets = (
         ("Nomzod", {"fields": ("candidate_info", "certificate")}),
-        ("Ariza", {"fields": ("group", "status", "created_at", "reviewed_by", "reviewed_at", "paid_at")}),
+        ("Ariza", {"fields": ("group", "status", "created_at", "reviewed_by", "reviewed_at", "approved_at",
+                              "closed_reason", "paid_at")}),
         ("Qaror", {"fields": ("decision", "reject_reason")}),
     )
     actions = ["approve_selected"]

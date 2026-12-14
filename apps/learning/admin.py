@@ -1,7 +1,9 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from unfold.admin import ModelAdmin
+from unfold.decorators import action
 
-from .models import Enrollment
+from .models import Enrollment, LiveSession
+from .services import live
 
 
 @admin.register(Enrollment)
@@ -11,3 +13,58 @@ class EnrollmentAdmin(ModelAdmin):
     search_fields = ("user__full_name", "user__phone")
     autocomplete_fields = ("user", "course", "group")
     list_select_related = ("user", "course", "group")
+
+
+@admin.register(LiveSession)
+class LiveSessionAdmin(ModelAdmin):
+    """Jonli darslar: vaqt, havola, "O'tkazildi". Qatorlar avtomatik yaratiladi."""
+
+    list_display = ("lesson_title", "module", "group", "starts_at", "has_link", "held")
+    list_filter = ("group__course", "group", ("held_at", admin.EmptyFieldListFilter))
+    search_fields = ("lesson__title", "group__title")
+    list_select_related = ("lesson__module", "group")
+    fields = ("group", "lesson", "starts_at", "join_url", "recording_url", "held_at", "held_by")
+    readonly_fields = ("group", "lesson", "held_at", "held_by")
+    actions = ["mark_held", "unmark_held"]
+    actions_detail = ["mark_held_detail"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="jonli dars", ordering="lesson__title")
+    def lesson_title(self, obj):
+        return obj.lesson.title
+
+    @admin.display(description="bo'lim")
+    def module(self, obj):
+        return obj.lesson.module.title
+
+    @admin.display(description="havola", boolean=True)
+    def has_link(self, obj):
+        return bool(obj.join_url)
+
+    @admin.display(description="o'tkazildi", boolean=True, ordering="held_at")
+    def held(self, obj):
+        return obj.is_held
+
+    @action(description="O'tkazildi deb belgilash")
+    def mark_held(self, request, queryset):
+        done = sum(live.mark_held(session, request.user) for session in queryset)
+        self.message_user(request, f"O'tkazildi: {done}. Guruhda keyingi darslar ochiladi.", messages.SUCCESS)
+
+    @action(description="Belgini olib tashlash (xato bosilgan bo'lsa)")
+    def unmark_held(self, request, queryset):
+        done = sum(live.unmark_held(session) for session in queryset)
+        self.message_user(request, f"Belgi olindi: {done}. Ochilib ketgan darslar yopilmaydi.", messages.WARNING)
+
+    @action(description="O'tkazildi", url_path="mark-held")
+    def mark_held_detail(self, request, object_id):
+        from django.shortcuts import redirect
+
+        session = LiveSession.objects.get(pk=object_id)
+        if live.mark_held(session, request.user):
+            self.message_user(request, "O'tkazildi deb belgilandi.", messages.SUCCESS)
+        return redirect(request.META.get("HTTP_REFERER") or "..")

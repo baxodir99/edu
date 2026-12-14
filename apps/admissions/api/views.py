@@ -72,3 +72,11 @@ class ApplicationsView(APIView):
         application = applications.submit(request.user, data.validated_data["group_id"],
                                           data.validated_data.get("language_certificate"))
         return Response(s.ApplicationSerializer(application).data, status=status.HTTP_201_CREATED)
+
+
+class ReinvoiceView(APIView):
+    @extend_schema(tags=["admissions"], request=None, responses={201: s.ApplicationSerializer},
+                   summary="Qayta to'lov olish (joy ochilganda)")
+    def post(self, request, application_id):
+        application = applications.reinvoice(request.user, application_id)
+        return Response(s.ApplicationSerializer(application).data, status=status.HTTP_201_CREATED)

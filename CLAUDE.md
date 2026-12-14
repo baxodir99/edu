@@ -59,7 +59,7 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna
 | 3. Guruh + ariza | ✅ 2026-12-12 — branch `phase-3-groups`; 97 test, qamrov 96% |
 | 4. To'lov | ✅ 2026-12-12 — branch `phase-4-payments`; 116 test, qamrov 97% |
 | 5. Kontent (spets bo'yicha) | ✅ 2026-12-14 — branch `phase-5-content`, `main` ga 970c416; 123 test, qamrov 98% |
-| 6. Guruh va qabul | ⏳ mentor, bo'limlar jadvali, o'rin qo'shilganda qayta ochilish |
+| 6. Guruh va qabul | 🔄 2026-12-14 — branch `phase-6-groups`; 142 test, qamrov 98%. Commit qilinmagan |
 | 7. O'qish mexanizmi | ⏳ recompute, progress, material, test, topshiriq |
 | 8. Zoom | keyinroq (API yo'q — admin havolani qo'lda qo'yadi) |
 | 9. Admin API `/api/admin/v1` | ⏳ (frontendini boshqa odam yozadi) |
@@ -73,9 +73,14 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna
 - Joy to'lsa qabul yopiladi, to'lamaganlar reject; admin o'rin qo'shsa — ochiladi, avval tasdiqlanganlar
   "qayta to'lov olish" bilan darhol invoice oladi (+SMS), yangilar oddiy ariza beradi.
 - Dars turlari spets bo'yicha 7 ta; `discussion` yo'q.
-- Jonli dars zanjirni to'sadi; bo'limlar guruh jadvali bo'yicha ochiladi (mentor oldinroq ochishi mumkin);
-  jonli dars Zoom'da hammaga ochiq (progressdan qat'i nazar). Qoldirsa — yozuvni 95% ko'radi yoki
-  mentor belgilaydi; qatnashuv ≥50%.
+- **Jonli dars (2026-12-14, 6-bosqichda aniqlandi — oldingi "jadval/95% yozuv" qarorining o'rniga):**
+  guruhda har jonli darsga bitta seans (`learning.LiveSession`), mentor yoki admin o'tkazadi va
+  "O'tkazildi" bosadi → guruhdagi HAMMA uchun dars o'tilgan, qatnashmagan bo'lsa ham. Yozuv ixtiyoriy,
+  ko'rish majburiy emas. Bo'limlarda sana YO'Q: 1-bo'lim guruh `starts_on` da ochiladi, keyingilari
+  faqat zanjir bo'yicha (jonli dars o'tkazilmaguncha undan keyingi darslar yopiq). Zoom vaqtida havola
+  hammaga ochiq (progressdan qat'i nazar). Qatnashuv faqat yoziladi (8-bosqich), zanjirni to'smaydi.
+  Darslar tartibi (Zoom bo'lim boshidami/oxiridami) — admin kiritgan tartib; spets/newD bo'yicha.
+- Guruhda bir nechta mentor (`CourseGroup.mentors`); kurs mentori — muallif.
 - Bo'lim testi: urinishlar tugasa materiallar qayta, yana shuncha urinish — guruh tugaguncha.
 - Avtomatik chiqarish yo'q: kurs oxirida admin "sertifikat beriladi/yo'q" belgilaydi.
 - OneID, Zoom API, S3, Celery — keyinroq. Diplom/mehnat — yo'q.
@@ -103,7 +108,17 @@ Commit/push — faqat foydalanuvchi aytganda.
 - PDF sahifalari `pypdf` bilan sanaladi (`LessonPdf.page_count`, admin'da o'zgartirilmaydi).
 - Katalog annotatsiyalari subquery bilan (`services/catalog.py`): bir nechta
   JOIN + `Avg` qatorlarni ko'paytirib o'rtachani buzadi.
-- Jonli dars vaqti/havolasi kursda emas — guruhda (3-bosqich).
+- Jonli dars vaqti/havolasi kursda emas — guruhda: `learning.LiveSession` (group × zoom-dars).
+  Qatorlar `learning/signals.py` bilan avtomatik (guruh saqlanganda; yangi zoom-dars tugamagan
+  guruhlarga). Qo'lda yaratilmaydi/o'chirilmaydi (admin'da add/delete yo'q).
+- "O'tkazildi" belgisini olib tashlash mumkin, lekin 7-bosqichda ochilib ketgan darslar qayta
+  qulflanmaydi.
+- Qayta invoice huquqi: `Application.approved_at` (avtomatik rad etilganda ham saqlanadi) +
+  `closed_reason` (`full`/`closed`/`expired`; admin rad etsa bo'sh). Faqat
+  `invoices._auto_reject()` sabab yozadi. Shartlar — `applications.reinvoice_blocker()`.
+- "Joy ochildi" SMS `applications.group_changed()` dan: admin guruhda o'rinni oshirsa yoki qabul
+  muddatini uzaytirsa (`CourseGroupAdmin.save_model`). 9-bosqichdagi admin API ham shuni chaqirsin.
+  SMS hozircha sinxron (Celery — 11-bosqich).
 - Bo'lim testi savolida aynan bitta to'g'ri variant (admin formset tekshiradi). Kichik test
   savollari turiga qarab: single — 1, multi — ≥1, match — har variantda juftlik, short — variantsiz.
 - Joy to'ldi = `Application.paid_at` borlar soni (`CourseGroup.paid_count`), tasdiqlanganlar emas.
@@ -135,3 +150,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-12 | 2-bosqich `main` ga (502da17). 3-bosqich (`phase-3-groups`): `apps/admissions` — CourseGroup, Application (bitta kursga bitta faol ariza, rad etilsa qayta), til sertifikati (private storage); `apps/learning` — Enrollment (minimal, 5-bosqichda kengayadi); admin: guruh hisoblagichlari, ariza ko'rib chiqish, ommaviy tasdiqlash; 4 endpoint (diplom/mehnat hujjatlari olib tashlandi — foydalanuvchi qarori); `seed_demo` ga guruhlar va nomzodlar |
 | 2026-12-12 | Diplom/mehnat hujjatlari olib tashlandi (foydalanuvchi: hozircha kerak emas). 3-bosqich `main` ga (df25652). 4-bosqich (`phase-4-payments`): `apps/payments` — Invoice; `integrations/billing.py` (registration'dagi birdarcha shlyuzi: login/invoice-create/check); approve → invoice, reject → bekor; `mark_paid` → `paid_at` + Enrollment, joy to'lsa guruh yopiladi; muddat (30 kun); webhook; `process_payments` cron; admin (tekshirish, qayta ochish, qo'lda to'langan); `GET /payments`, `mock-pay`; seed_demo ga invoice'lar |
 | 2026-12-14 | Dizayner spetsifikatsiyasi (`../EduFlow-backend-spec.md`) o'rganildi, farqlar foydalanuvchi bilan kelishildi (yuqorida). 5-bosqich (`phase-5-content`): xato formati spets bo'yicha; 7 dars turi + materiallar (matn/PDF/slaydlar/jonli/video/kichik test/topshiriq), bo'lim testi bank (qiyinlik, faol, aralashtirish, qaytib bo'lmaslik; standart 70%/30 daq); narx guruhdan kursga; o'rinlar soni majburiy; admin (turiga qarab material, Trix muharriri); `seed_demo` 7 tur bilan (PDF/slaydlar Pillow'da) |
+| 2026-12-14 | 5-bosqich `main` ga (970c416), push. 6-bosqich (`phase-6-groups`): foydalanuvchi bilan aniqlandi — guruhda bir nechta mentor; jonli dars guruhda 1 marta, mentor/admin "O'tkazildi" bosadi, qatnashmasa ham keyingisi ochiladi, yozuv ixtiyoriy; bo'lim sanalari yo'q (1-bo'lim `starts_on` da). Qilindi: `CourseGroup.mentors`, `learning.LiveSession` + signals + admin (ro'yxat amallari, sahifada "O'tkazildi"), `Application.approved_at/closed_reason`, `POST /applications/{id}/reinvoice`, `canReinvoice`, "joy ochildi" SMS admin saqlaganda; `seed_demo` ga davom etayotgan guruh (to'lgan, jonli darslar). Brauzerda tekshirildi: admin'da o'rin qo'shilsa SMS → API'da `canReinvoice` → qayta invoice, eski `cancelled` tarixda |

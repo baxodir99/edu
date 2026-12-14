@@ -364,7 +364,8 @@ Rad etilgan arizadan keyin qayta topshirish mumkin — yangi ariza yaratiladi.
   "id": "2997…", "courseId": "c04e…", "course": "Gapirish (speaking) ko'nikmasini baholash",
   "group": { "id": "323d…", "title": "Gapirish — 1-oqim", "startsOn": "2027-01-01", "endsOn": "2027-03-02", "price": 1200000 },
   "submittedAt": "2026-12-12", "status": "pending",
-  "note": "Hujjatlaringiz ko'rib chiqilmoqda.", "languageCertificate": null, "paid": false
+  "note": "Hujjatlaringiz ko'rib chiqilmoqda.", "languageCertificate": null, "paid": false,
+  "canReinvoice": false
 }]
 ```
 
@@ -372,6 +373,7 @@ Rad etilgan arizadan keyin qayta topshirish mumkin — yangi ariza yaratiladi.
 - `note` — tayyor matn: rad etilganda admin yozgan sabab; tasdiqlanganda
   "To'lovni amalga oshiring" (to'lov — 4-bosqich).
 - `course` — frontenddagi `Application.course` (nomi) bilan bir xil; qo'shimcha `courseId`, `group`.
+- `canReinvoice` (6-bosqich) — `true` bo'lsa "Qayta to'lov olish" tugmasini ko'rsating (pastda).
 
 ### Tekin kursga yozilish — `POST /courses/{courseId}/enroll` (token)
 
@@ -412,7 +414,7 @@ nomzod guruhga yoziladi.
 
 Qoidalar:
 - invoice **30 kun** amal qiladi; o'tsa ariza rad etiladi (`note` da sabab),
-  qabul ochiq bo'lsa nomzod qayta topshiradi;
+  qabul ochiq va joy bo'lsa nomzod "Qayta to'lov olish" bilan yangi invoice oladi (6-bosqich);
 - **joy to'ldi** (to'laganlar = o'rinlar) yoki **qabul yopildi** — to'lanmagan
   invoice'lar bekor, ko'rib chiqilmagan arizalar rad etiladi;
 - to'langach: `GET /applications` da `paid: true`, guruhda `seatsLeft` kamayadi.
@@ -429,6 +431,48 @@ bilan `{"data": {"serial": "<invoice>", "status": "PAID"}}` yuboradi.
 
 ---
 
+## 6-bosqich: guruh — mentorlar, jonli darslar, joy qayta ochilishi ✅ (2026-12-14)
+
+### Qayta to'lov olish — `POST /applications/{applicationId}/reinvoice` (token)
+
+Joy to'lgani, qabul muddati tugagani yoki to'lov muddati o'tgani uchun **avtomatik**
+yopilgan, lekin ilgari **tasdiqlangan** ariza. Admin o'rin qo'shsa yoki qabul
+muddatini uzaytirsa, nomzodga SMS boradi ("joy ochildi"), `GET /applications` da
+`canReinvoice: true` va `note` da tushuntirish chiqadi. Tugma bosilganda:
+
+- ariza yana `approved`, yangi invoice ochiladi (`GET /payments` da `due`);
+- eski bekor qilingan invoice tarixda qoladi (`cancelled`);
+- admin qayta tasdiqlamaydi; joy **kim birinchi to'lasa** shuniki — joy yana to'lsa,
+  to'lamaganlar yana avtomatik yopiladi.
+
+Javob: `201` + ariza (`GET /applications` dagi shakl).
+
+| Xato | Qachon |
+|---|---|
+| `404 NOT_FOUND` | ariza yo'q yoki boshqa nomzodniki |
+| `409 REINVOICE_NOT_ALLOWED` | admin rad etgan, hech tasdiqlanmagan, to'langan yoki allaqachon qayta olingan |
+| `409 ADMISSION_CLOSED` | qabul muddati o'tgan (admin uzaytirmagan) |
+| `409 GROUP_FULL` | bo'sh o'rin yo'q |
+| `409 ALREADY_APPLIED` / `ALREADY_ENROLLED` | bu kursga boshqa faol arizasi bor / o'qiyapti |
+
+Hech tasdiqlanmagan (`pending` holatida yopilgan) ariza egasi qayta ariza topshiradi
+(`POST /applications`) — oddiy tartibda.
+
+### Mentorlar va jonli darslar (hozircha faqat admin panelda)
+
+- Guruhga bir nechta mentor biriktiriladi.
+- Kursdagi har **jonli dars** (`type: zoom`) uchun guruhda bitta seans avtomatik
+  yaratiladi: vaqt, Zoom havolasi, yozuv havolasi (ixtiyoriy). Admin yoki mentor
+  havolani o'sha kuni qo'yadi; dars tugagach **"O'tkazildi"** bosadi.
+- "O'tkazildi" — guruhdagi **hamma** uchun dars o'tilgan (qatnashgan-qatnashmaganidan
+  qat'i nazar), zanjirda keyingi darslar ochiladi. Yozuvni ko'rish majburiy emas.
+- Bo'limlarning sanasi yo'q: 1-bo'lim guruh boshlanish sanasida ochiladi, keyingilari
+  faqat darslar zanjiri bo'yicha (7-bosqich).
+- Nomzod uchun havola 7-bosqichdagi `GET …/lessons/{lessonId}/material` da keladi;
+  mentor/admin uchun API — 9-bosqich (`/api/admin/v1`).
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -436,7 +480,6 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 6. Guruh va qabul | guruhga mentor va bo'limlar jadvali; o'rin qo'shilganda qayta ochilish; "qayta to'lov olish" |
 | 7. O'qish | `GET …/lessons/{lessonId}/material`, `GET /enrollments`, `GET /courses/{courseId}/enrollment`, `PATCH /courses/{courseId}/lessons/{lessonId}/progress`, `POST …/lessons/{lessonId}/complete`, `GET/POST …/lessons/{lessonId}/check` (kichik test), `GET/POST …/lessons/{lessonId}/submission`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
 | 7. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
 | 8. Qolganlar | `GET /me/stats`, `GET/PATCH /me/notifications` |
