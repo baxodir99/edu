@@ -60,7 +60,7 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna
 | 4. To'lov | ✅ 2026-12-12 — branch `phase-4-payments`; 116 test, qamrov 97% |
 | 5. Kontent (spets bo'yicha) | ✅ 2026-12-14 — branch `phase-5-content`, `main` ga 970c416; 123 test, qamrov 98% |
 | 6. Guruh va qabul | ✅ 2026-12-14 — branch `phase-6-groups`, `main` ga f859122; 142 test, qamrov 98% |
-| 7a. O'qish: zanjir, material, progress | 🔄 2026-12-14 — branch `phase-7a-learning`; 160 test, qamrov 98%. Commit qilinmagan |
+| 7a. O'qish: zanjir, material, progress | ✅ 2026-12-14 — branch `phase-7a-learning`, `main` ga 7957842; 160 test, qamrov 98% |
 | 7b. Kichik test, topshiriq, bo'lim testi, qayta ko'rish sikli | ⏳ |
 | 8. Zoom | keyinroq (API yo'q — admin havolani qo'lda qo'yadi) |
 | 9. Admin API `/api/admin/v1` | ⏳ (frontendini boshqa odam yozadi) |
