@@ -1,13 +1,37 @@
 from django.contrib import admin, messages
-from unfold.admin import ModelAdmin
+from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
 
-from .models import Enrollment, LiveSession
+from .models import Enrollment, LessonProgress, LiveSession
 from .services import live
+
+
+class LessonProgressInline(TabularInline):
+    """Faqat ko'rish: holatni server hisoblaydi (services/progress.py)."""
+
+    model = LessonProgress
+    extra = 0
+    can_delete = False
+    fields = ("lesson_label", "opened_at", "completed_at", "watched_seconds", "pages_viewed", "slides_viewed",
+              "read_at")
+    readonly_fields = fields
+    verbose_name_plural = "darslar progressi"
+
+    def get_queryset(self, request):
+        return (super().get_queryset(request).select_related("lesson__module")
+                .order_by("lesson__module__order", "lesson__order"))
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="dars")
+    def lesson_label(self, obj):
+        return f"{obj.lesson.module.order}-bo'lim · {obj.lesson.title}"
 
 
 @admin.register(Enrollment)
 class EnrollmentAdmin(ModelAdmin):
+    inlines = [LessonProgressInline]
     list_display = ("user", "course", "group", "status", "created_at")
     list_filter = ("status", "course", "group")
     search_fields = ("user__full_name", "user__phone")

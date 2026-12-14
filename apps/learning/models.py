@@ -82,3 +82,32 @@ class LiveSession(BaseModel):
     @property
     def is_held(self):
         return self.held_at is not None
+
+
+class LessonProgress(BaseModel):
+    """Nomzodning bitta darsdagi izi. Holat (locked/current/completed) saqlanmaydi —
+    har so'rovda `services/progress.recompute()` hisoblaydi.
+
+    `opened_at` — dars bir marta ochilgan bo'lsa, kurs o'zgarsa ham qayta yopilmaydi.
+    `completed_at` — bir marta bajarilgan dars bajarilgan bo'lib qoladi (bo'lim testi
+    qayta ko'rish siklida 7b nollaydi).
+    """
+
+    enrollment = models.ForeignKey(Enrollment, verbose_name="o'qish", on_delete=models.CASCADE,
+                                   related_name="progress")
+    lesson = models.ForeignKey("courses.Lesson", verbose_name="dars", on_delete=models.CASCADE, related_name="+")
+    opened_at = models.DateTimeField("ochilgan", null=True, blank=True)
+    completed_at = models.DateTimeField("bajarilgan", null=True, blank=True)
+    watched_seconds = models.PositiveIntegerField("ko'rilgan (soniya)", default=0)
+    last_progress_at = models.DateTimeField("oxirgi video so'rovi", null=True, blank=True)
+    pages_viewed = models.PositiveIntegerField("ko'rilgan sahifalar", default=0)
+    slides_viewed = models.PositiveIntegerField("ko'rilgan slaydlar", default=0)
+    read_at = models.DateTimeField("\"O'qib chiqdim\"", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "dars progressi"
+        verbose_name_plural = "darslar progressi"
+        constraints = [models.UniqueConstraint(fields=["enrollment", "lesson"], name="one_progress_per_lesson")]
+
+    def __str__(self):
+        return f"{self.lesson.module.order}-bo'lim · {self.lesson.title}"

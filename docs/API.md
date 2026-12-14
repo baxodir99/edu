@@ -473,6 +473,84 @@ Hech tasdiqlanmagan (`pending` holatida yopilgan) ariza egasi qayta ariza topshi
 
 ---
 
+## 7a-bosqich: o'qish — darslar zanjiri, material, progress ✅ (2026-12-14)
+
+Darslar holatini **faqat server** hisoblaydi; frontend kelgan `status` ni chizadi.
+Barcha so'rovlar token bilan. Kursda o'qimasa — `404 NOT_ENROLLED`.
+
+### Qoidalar
+- Pullik guruhda hamma narsa guruh boshlanish sanasida ochiladi (`started: false` gacha hammasi `locked`);
+  tekin kursda darhol.
+- Darslar **qat'iy ketma-ket**: oldingisi bajarilmaguncha keyingisi `locked`. Keyingi bo'lim — oldingi
+  bo'limning hamma darsi bajarilib, bo'lim testi o'tilgach (bankda faol savol bo'lmasa test to'smaydi).
+- Yopiq darsga material/progress/complete → `422 LESSON_LOCKED`.
+- Bir marta ochilgan dars qayta yopilmaydi; bajarilgani bajarilgan bo'lib qoladi.
+- Dars qachon bajariladi:
+
+| `type` | Sharti | Qanday |
+|---|---|---|
+| `zoom_video` | `watchedSeconds ≥ requiredSeconds` (uzunlikning 95%) | `PATCH …/progress {watchedSeconds}` |
+| `text` | "O'qib chiqdim" bosilgan (oxirigacha scroll — frontendda) | `POST …/complete` |
+| `pdf` | `pagesViewed ≥ pageCount` | `PATCH …/progress {pagesViewed}` |
+| `slides` | `slidesViewed ≥` slaydlar soni | `PATCH …/progress {slidesViewed}` |
+| `zoom` | guruhda mentor/admin "O'tkazildi" bosgan — **qatnashmagan bo'lsa ham** | o'zi |
+| `quiz`, `task` | 7b-bosqichda (hozircha bajarilmaydi — zanjir shu yerda to'xtaydi) | |
+
+### Kurslarim — `GET /enrollments`; bitta kurs — `GET /courses/{courseId}/enrollment`
+
+```json
+{
+  "courseId": "…", "course": "Gapirish (speaking) ko'nikmasini baholash",
+  "status": "active", "started": true, "progress": 35, "nextLessonId": "…",
+  "group": { "id": "…", "title": "Gapirish — 1-oqim", "startsOn": "2027-01-04", "endsOn": "2027-03-01",
+             "mentors": ["Dilnoza Karimova"] },
+  "lessons": [{ "lessonId": "…", "moduleId": "…", "type": "zoom_video", "status": "current",
+                "watchedSeconds": 120, "videoCompleted": false, "taskDone": false,
+                "pagesViewed": 0, "slidesViewed": 0 }],
+  "exams": [{ "examId": "…", "moduleId": "…", "status": "locked", "attemptsUsed": 0, "bestScore": null }]
+}
+```
+
+- `GET /enrollments` — massiv, kurs nomi bo'yicha; har kursdan oxirgi o'qish. Tekin kursda `group: null`.
+- `lessons` — kurs tartibida (bo'lim → dars). `newD` dagi `LessonState` maydonlari + `moduleId`, `type`,
+  `pagesViewed`, `slidesViewed`. `taskDone` — video bo'lmagan dars bajarilgan.
+- `exams[].status`: `locked` | `available` (7b da `passed`, `failed`). Faqat bankida faol savoli bor bo'limlar.
+- `nextLessonId` — ochish kerak bo'lgan dars (birinchi `current`).
+
+### Progress — `PATCH /courses/{courseId}/lessons/{lessonId}/progress`
+
+Video: `{ "watchedSeconds": 130, "duration": 480 }` — har 10 soniyada va pauzada. PDF: `{ "pagesViewed": 4 }`.
+Slaydlar: `{ "slidesViewed": 3 }`. Javob — yangilangan `Enrollment`.
+
+Video himoyasi (spets 5.4): qiymat faqat oshadi; bir so'rovdagi o'sish oxirgi so'rovdan beri o'tgan real
+vaqtdan (+2 s) oshmaydi (birinchi so'rovda 15 s); uzunlik serverdan (`duration` e'tiborga olinmaydi).
+Ortig'i jimgina qirqiladi — xato emas. 2× tezlikda ko'rilsa ham real vaqt hisoblanadi.
+
+Xatolar: `422 WRONG_LESSON_TYPE` (bu turga progress yuborilmaydi), `400 VALIDATION_ERROR` (maydon yo'q/manfiy).
+
+### "O'qib chiqdim" — `POST /courses/{courseId}/lessons/{lessonId}/complete`
+
+Faqat `text`. `zoom` uchun: o'tkazilgan bo'lsa `200`, aks holda `422 LIVE_NOT_HELD`. Boshqa tur — `422 WRONG_LESSON_TYPE`.
+Javob — `Enrollment`.
+
+### Material — `GET /courses/{courseId}/lessons/{lessonId}/material`
+
+`{ "lessonId", "type", "title", "status", "content" }`; `content` turiga qarab (kiritilmagan bo'lsa `null`):
+
+| `type` | `content` |
+|---|---|
+| `text` | `{ bodyHtml, readMin }` — HTML server tomonda tozalangan |
+| `pdf` | `{ url, pageCount, downloadable }` |
+| `slides` | `{ slides: [{ id, image, note }] }` |
+| `zoom_video` | `{ url, poster, durationSec, minWatchPct, requiredSeconds, noSeek }` |
+| `zoom` | `{ durationMin, agenda, startsAt, joinUrl, held, recordingUrl }` — **guruhda yopiq bo'lsa ham ochiladi** (Zoom vaqtida hamma kiradi); `joinUrl` faqat o'tkazilguncha |
+| `quiz` | `{ instructions, questionCount }` (savollar — 7b, `…/check`) |
+| `task` | `{ instructions, levels[], maxFileMb, parts: [{ id, title, instruction, media: [{ kind, url }] }] }` — ekspert bahosi yo'q |
+
+Fayllar hozircha oddiy `/media/` havolasi (imzolangan qisqa muddatli URL — 11-bosqich, S3 bilan).
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -480,7 +558,7 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 7. O'qish | `GET …/lessons/{lessonId}/material`, `GET /enrollments`, `GET /courses/{courseId}/enrollment`, `PATCH /courses/{courseId}/lessons/{lessonId}/progress`, `POST …/lessons/{lessonId}/complete`, `GET/POST …/lessons/{lessonId}/check` (kichik test), `GET/POST …/lessons/{lessonId}/submission`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
+| 7b. Test va topshiriq | `GET/POST …/lessons/{lessonId}/check` (kichik test), `GET/POST …/lessons/{lessonId}/submission`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
 | 7. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
 | 8. Qolganlar | `GET /me/stats`, `GET/PATCH /me/notifications` |
 
