@@ -81,7 +81,7 @@ class ApplicationTests(CacheClearMixin, TestCase):
 
     def test_sertifikat_fayli_tekshiriladi(self):
         res = self.submit(languageCertificate=pdf("virus.exe"))
-        self.assertEqual((res.status_code, list(res.json()["fields"])), (400, ["languageCertificate"]))
+        self.assertEqual((res.status_code, list(res.json()["error"]["details"]["fields"])), (400, ["languageCertificate"]))
         with self.settings(UPLOAD_MAX_MB=0):
             self.assertEqual(self.submit(languageCertificate=pdf()).status_code, 400)
 
@@ -104,7 +104,7 @@ class ApplicationTests(CacheClearMixin, TestCase):
         other = make_group(self.course, title="Boshqa oqim")
         for group in (self.group, other):
             res = self.submit(group)
-            self.assertEqual((res.status_code, res.json()["code"]), (409, "already_applied"))
+            self.assertEqual((res.status_code, res.json()["error"]["code"]), (409, "ALREADY_APPLIED"))
 
     def test_rad_etilgandan_keyin_qayta(self):
         first = Application.objects.get(pk=self.submit().json()["id"])
@@ -118,19 +118,19 @@ class ApplicationTests(CacheClearMixin, TestCase):
         now = timezone.now()
         closed = make_group(self.course, title="Yopiq", admission_opens_at=now + timedelta(days=1),
                             admission_closes_at=now + timedelta(days=5))
-        self.assertEqual(self.submit(closed).json()["code"], "admission_closed")
+        self.assertEqual(self.submit(closed).json()["error"]["code"], "ADMISSION_CLOSED")
         full = make_group(self.course, title="To'la", capacity=1)
         Application.objects.create(candidate=make_candidate(phone="998901110000", pinfl="30101900000025"),
                                    group=full, status=ApplicationStatus.APPROVED, paid_at=now)
-        self.assertEqual(self.submit(full).json()["code"], "group_full")
+        self.assertEqual(self.submit(full).json()["error"]["code"], "GROUP_FULL")
         hidden = make_group(self.course, title="Yashirin", is_published=False)
         self.assertEqual(self.submit(hidden).status_code, 404)
         res = self.client.post("/api/v1/applications", {"groupId": "abc"}, format="json")
-        self.assertEqual((res.status_code, list(res.json()["fields"])), (400, ["groupId"]))
+        self.assertEqual((res.status_code, list(res.json()["error"]["details"]["fields"])), (400, ["groupId"]))
 
     def test_kursda_oqiyotgan(self):
         Enrollment.objects.create(user=self.user, course=self.course, group=make_group(self.course, title="Eski"))
-        self.assertEqual(self.submit().json()["code"], "already_enrolled")
+        self.assertEqual(self.submit().json()["error"]["code"], "ALREADY_ENROLLED")
 
     def test_izohlar(self):
         from ..services.applications import note_for
@@ -156,7 +156,7 @@ class EnrollTests(TestCase):
     def test_pullik_va_notogri(self):
         paid = make_course()
         res = self.client.post(f"/api/v1/courses/{paid.id}/enroll")
-        self.assertEqual((res.status_code, res.json()["code"]), (409, "course_requires_application"))
+        self.assertEqual((res.status_code, res.json()["error"]["code"]), (409, "COURSE_REQUIRES_APPLICATION"))
         self.assertEqual(self.client.post("/api/v1/courses/abc/enroll").status_code, 404)
         self.assertEqual(APIClient().post(f"/api/v1/courses/{paid.id}/enroll").status_code, 401)
 

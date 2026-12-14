@@ -1,11 +1,11 @@
-"""Ko'rish va sinash uchun namuna ma'lumot: 3 kurs (bo'limlar, 6 turdagi darslar, testlar, sharhlar),
+"""Ko'rish va sinash uchun namuna ma'lumot: 3 kurs (bo'limlar, 7 turdagi darslar, testlar, sharhlar),
 guruhlar, to'qima nomzodlar va turli holatdagi arizalar.
 
     venv/Scripts/python.exe manage.py seed_demo            # bo'sh bazaga
     venv/Scripts/python.exe manage.py seed_demo --reset    # mavjud kurs kontentini o'chirib, qaytadan
 
 Faqat DEBUG=True da ishlaydi (serverda tasodifan ishga tushmasin); kerak bo'lsa --force.
-Rasmlar va audio shu yerda generatsiya qilinadi; videolar — Pexels'dagi ochiq kliplar.
+Rasmlar, PDF, slaydlar va audio shu yerda generatsiya qilinadi; videolar — Pexels'dagi ochiq kliplar.
 Shaxslar to'qima.
 """
 import io
@@ -23,8 +23,9 @@ from apps.accounts.models import Role, User
 from apps.admissions import demo as admissions_demo
 from apps.admissions.models import Application
 from apps.courses.models import (
-    Course, CourseAccess, Lesson, LessonKind, Mentor, Module, Option, Question, Quiz,
-    RatingSample, Requirement, Review, TranscriptBlock,
+    AssignmentPart, Course, CourseAccess, Difficulty, Exam, ExamOption, ExamQuestion, Lesson,
+    LessonAssignment, LessonPdf, LessonQuiz, LessonText, LessonType, LessonVideo, LessonZoom, Mentor,
+    Module, PartMedia, QuizOption, QuizQuestion, Requirement, Review, Slide,
 )
 
 from . import demo_content as demo
@@ -127,6 +128,59 @@ def make_audio(seconds=6, base=220):
     return ContentFile(buffer.getvalue())
 
 
+def make_slide(title, bullets, colors, number):
+    from PIL import ImageDraw
+
+    image = _gradient((1280, 720), *colors)
+    draw = ImageDraw.Draw(image)
+    draw.text((70, 60), f"{number:02d}", font=_font(36), fill=(255, 255, 255))
+    y = 150
+    for line in _wrap(draw, title, _font(60), 1140)[:2]:
+        draw.text((70, y), line, font=_font(60), fill=(255, 255, 255))
+        y += 76
+    y += 30
+    for bullet in bullets:
+        for i, line in enumerate(_wrap(draw, bullet, _font(34), 1060)[:2]):
+            draw.text((70, y), ("•  " if i == 0 else "    ") + line, font=_font(34), fill=(255, 255, 255))
+            y += 46
+        y += 14
+    return _png(image)
+
+
+def make_pdf(title, paragraphs):
+    """Bir necha sahifali PDF (Pillow) — har xatboshi alohida sahifada."""
+    from PIL import Image, ImageDraw
+
+    pages = []
+    for number, text in enumerate([None, *paragraphs], start=1):
+        page = Image.new("RGB", (1240, 1754), "white")
+        draw = ImageDraw.Draw(page)
+        draw.rectangle((0, 0, 1240, 14), fill=(124, 58, 237))
+        if text is None:
+            y = 600
+            for line in _wrap(draw, title, _font(64), 1040):
+                draw.text((100, y), line, font=_font(64), fill=(30, 30, 30))
+                y += 84
+            draw.text((100, y + 40), "O'quv qo'llanma", font=_font(36), fill=(110, 110, 110))
+        else:
+            y = 140
+            for line in _wrap(draw, text, _font(34), 1040):
+                draw.text((100, y), line, font=_font(34), fill=(40, 40, 40))
+                y += 50
+        draw.text((1080, 1660), str(number), font=_font(28), fill=(140, 140, 140))
+        pages.append(page)
+    buffer = io.BytesIO()
+    pages[0].save(buffer, format="PDF", save_all=True, append_images=pages[1:])
+    return ContentFile(buffer.getvalue())
+
+
+def text_html(title, paragraphs, callout):
+    """Admin muharriri (Trix) formatida: xatboshilar `<div>` ichida `<br><br>` bilan."""
+    body = "<br><br>".join(p.format(title=title) for p in paragraphs)
+    return (f"<h3>{title}</h3><div>{body}</div>"
+            f"<blockquote><strong>{callout[0]}.</strong> {callout[1]}</blockquote>")
+
+
 class Command(BaseCommand):
     help = "Namuna kurs kontenti (faqat lokal / test server uchun)."
 
@@ -149,13 +203,13 @@ class Command(BaseCommand):
             courses = []
             courses.append(self.make_course(
                 title="Gapirish (speaking) ko'nikmasini baholash",
-                category="Gapirish", mentor=mentors[0], hours=36, order=1,
+                category="Gapirish", mentor=mentors[0], hours=36, order=1, price=1_200_000,
                 summary="Multilevel imtihonida gapirish ko'nikmasini CEFR mezonlari, band descriptorlar va rubrikalar asosida xolis baholash.",
                 modules=demo.SPEAKING_MODULES, video=demo.VIDEOS[0], colors=demo.MENTORS[0]["colors"],
             ))
             courses.append(self.make_course(
                 title="Yozish (writing) ko'nikmasini baholash",
-                category="Yozish", mentor=mentors[1], hours=36, order=2,
+                category="Yozish", mentor=mentors[1], hours=36, order=2, price=1_500_000,
                 summary="Yozma ishlarni milliy tizim mezonlari bo'yicha baholash, moderatsiya va asoslangan feedback berish.",
                 modules=demo.WRITING_MODULES, video=demo.VIDEOS[1], colors=demo.MENTORS[1]["colors"],
             ))
@@ -170,7 +224,7 @@ class Command(BaseCommand):
             groups, candidates = admissions_demo.seed(courses, admin)
         self.stdout.write(self.style.SUCCESS(
             f"Tayyor: {Course.objects.count()} kurs, {Module.objects.count()} bo'lim, "
-            f"{Lesson.objects.count()} dars, {Question.objects.count()} savol. "
+            f"{Lesson.objects.count()} dars, {ExamQuestion.objects.count()} test savoli. "
             f"Mentor akkauntlari: {', '.join(m['phone'] for m in demo.MENTORS)} / {MENTOR_PASSWORD}\n"
             f"Guruhlar: {len(groups)}, arizalar: {Application.objects.count()}. "
             f"Nomzodlar: {candidates[0].phone}-{candidates[-1].phone} / {admissions_demo.CANDIDATE_PASSWORD}"
@@ -187,17 +241,17 @@ class Command(BaseCommand):
         return mentor
 
     def make_course(self, *, title, category, mentor, hours, order, summary, modules, video, colors,
-                    access=CourseAccess.GROUP):
+                    access=CourseAccess.GROUP, price=0):
         paid = access == CourseAccess.GROUP
         course = Course.objects.create(
-            title=title, category=category, access=access, mentor=mentor, hours=hours, order=order,
+            title=title, category=category, access=access, price=price, mentor=mentor, hours=hours, order=order,
             summary=summary, intro_video_url=video, is_published=True,
             description="\n\n".join([
                 f"Kurs {category.lower()} yo'nalishida baholovchilar malakasini oshirishga qaratilgan. "
                 "Unda zamonaviy baholash yondashuvlari va xalqaro tajriba o'rganiladi.",
                 "Tinglovchilar CEFR standartlari, band descriptorlar, baholovchilar o'rtasidagi ishonchlilik "
                 "va kalibrlash jarayonlari bilan amalda tanishadilar.",
-                "Kurs nazariy darslar, real javoblar asosidagi baholash mashqlari, muhokamalar va "
+                "Kurs video darslar, o'quv materiallari, real javoblar asosidagi baholash mashqlari va "
                 + ("jonli onlayn mashg'ulotlardan iborat." if paid else "mustaqil topshiriqlardan iborat."),
             ]),
             outcomes="\n".join([
@@ -222,57 +276,93 @@ class Command(BaseCommand):
     def make_module(self, course, index, title, video_titles, video, paid):
         module = Module.objects.create(course=course, order=index, title=title,
                                        duration_label=f"{2 + index % 2} soat" if paid else "")
+        colors = demo.MENTORS[(course.order - 1) % len(demo.MENTORS)]["colors"]
         order = 0
 
-        def lesson(kind, lesson_title, duration, **fields):
+        def lesson(type_, lesson_title, minutes):
             nonlocal order
             order += 1
-            item = Lesson.objects.create(module=module, order=order, kind=kind, title=lesson_title,
-                                         duration=duration, **fields)
-            self.add_blocks(item)
-            return item
+            return Lesson.objects.create(module=module, order=order, type=type_, title=lesson_title,
+                                         duration_min=minutes)
 
         for title_ in video_titles:
-            lesson(LessonKind.VIDEO, title_, self.random.choice([480, 610, 765, 840, 910]), video_url=video)
-        lesson(LessonKind.READING, f"O'qish materiali: {title.lower()}", 15 * 60)
+            seconds = self.random.choice([480, 610, 765, 840, 910])
+            item = lesson(LessonType.ZOOM_VIDEO, title_, round(seconds / 60))
+            LessonVideo.objects.create(lesson=item, source="url", url=video, duration_sec=seconds)
+        reading = lesson(LessonType.TEXT, f"O'qish materiali: {title.lower()}", 15)
+        LessonText.objects.create(lesson=reading, read_min=15, body_html=text_html(
+            reading.title, demo.PARAGRAPHS, self.random.choice(demo.CALLOUTS)))
+        if index % 2:
+            handout = lesson(LessonType.PDF, f"Qo'llanma: {title.lower()}", 20)
+            pdf = LessonPdf(lesson=handout, downloadable=index == 1)
+            pdf.file.save(f"qollanma-{handout.pk}.pdf",
+                          make_pdf(title, [p.format(title=title) for p in demo.PARAGRAPHS]), save=False)
+            pdf.save()
+        else:
+            deck = lesson(LessonType.SLIDES, f"Taqdimot: {title.lower()}", 10)
+            slides = [(title, ["Bo'lim rejasi"] + list(video_titles))] + [
+                (t, demo.SLIDE_BULLETS[(index + n) % len(demo.SLIDE_BULLETS)]) for n, t in enumerate(video_titles)]
+            for number, (slide_title, bullets) in enumerate(slides, start=1):
+                slide = Slide(lesson=deck, order=number, note=f"{number}-slayd izohi")
+                slide.image.save(f"slayd-{deck.pk}-{number}.png", make_slide(slide_title, bullets, colors, number),
+                                 save=False)
+                slide.save()
+        self.add_check(lesson(LessonType.QUIZ, "O'zingizni tekshiring", 5), index)
         if paid:
-            rating = lesson(LessonKind.RATING, "Namunalarni baholash", 20 * 60, levels="A2, B1, B2, C1")
-            self.add_samples(rating, 2, index, expert=True)
-        lesson(LessonKind.DISCUSSION, "Muhokama", 10 * 60,
-               prompt=demo.DISCUSSION_PROMPTS[index % len(demo.DISCUSSION_PROMPTS)])
-        if paid:
-            homework = lesson(LessonKind.HOMEWORK, "Uyga vazifa: bahoni asoslash", 30 * 60)
-            self.add_samples(homework, 1, index + 3, expert=False)
-            lesson(LessonKind.LIVE, "Jonli mashg'ulot: savol-javob", 90 * 60, live_minutes=90, platform="Zoom")
+            self.add_rating(lesson(LessonType.TASK, "Namunalarni baholash", 20), index)
+            self.add_homework(lesson(LessonType.TASK, "Uyga vazifa: bahoni asoslash", 30), index)
+            live = lesson(LessonType.ZOOM, "Jonli mashg'ulot: savol-javob", 90)
+            LessonZoom.objects.create(lesson=live, duration_min=90, agenda=demo.LIVE_AGENDA)
+        self.add_exam(module)
 
-        quiz = Quiz.objects.create(module=module, question_count=10, time_limit=15)
+    def add_check(self, lesson, index):
+        quiz = LessonQuiz.objects.create(lesson=lesson, instructions="Dars bo'yicha qisqa tekshiruv. Ball o'tishga ta'sir qilmaydi.")
+        for q_order, item in enumerate(demo.CHECK_QUESTIONS, start=1):
+            question = QuizQuestion.objects.create(quiz=quiz, order=q_order, kind=item["kind"], text=item["text"],
+                                                   explain=item.get("explain", ""), answer_text=item.get("answer", ""))
+            options = list(item.get("options", []))
+            if item["kind"] != "match":
+                self.random.shuffle(options)
+            for o_order, option in enumerate(options, start=1):
+                text, correct, *rest = option
+                QuizOption.objects.create(question=question, order=o_order, text=text, is_correct=correct,
+                                          match_key=rest[0] if rest else "")
+
+    def add_rating(self, lesson, index):
+        assignment = LessonAssignment.objects.create(
+            lesson=lesson, levels="A2, B1, B2, C1",
+            instructions="Har bir yozuvni tinglang va CEFR darajasini belgilang. Bahoingizni qisqa izoh bilan asoslang. "
+                         "Javob yuborilgach ekspert bahosi ko'rsatiladi.")
+        for n in range(2):
+            i = (index + n) % len(demo.SAMPLE_PROMPTS)
+            part = AssignmentPart.objects.create(assignment=assignment, order=n + 1, title=f"Namuna {n + 1}",
+                                                 instruction=demo.SAMPLE_PROMPTS[i], expert_level=demo.EXPERT_LEVELS[i])
+            media = PartMedia(part=part, kind="audio", order=1)
+            media.file.save(f"namuna-{part.pk}.wav", make_audio(base=180 + 40 * i), save=False)
+            media.save()
+
+    def add_homework(self, lesson, index):
+        assignment = LessonAssignment.objects.create(
+            lesson=lesson, levels="A2, B1, B2, C1", needs_review=True, instructions=demo.HOMEWORK_TEXT)
+        i = (index + 3) % len(demo.SAMPLE_PROMPTS)
+        part = AssignmentPart.objects.create(assignment=assignment, order=1, title="Nomzod javobi",
+                                             instruction=demo.SAMPLE_PROMPTS[i], expert_level=demo.EXPERT_LEVELS[i])
+        audio = PartMedia(part=part, kind="audio", order=1)
+        audio.file.save(f"uy-vazifa-{part.pk}.wav", make_audio(base=200 + 30 * i), save=False)
+        audio.save()
+        card = PartMedia(part=part, kind="file", order=2)
+        card.file.save(f"topshiriq-kartasi-{part.pk}.pdf",
+                       make_pdf("Topshiriq kartasi", [demo.SAMPLE_PROMPTS[i], demo.HOMEWORK_TEXT]), save=False)
+        card.save()
+
+    def add_exam(self, module):
+        exam = Exam.objects.create(module=module, question_count=10, time_limit_min=15)
+        difficulties = [Difficulty.EASY, Difficulty.MEDIUM, Difficulty.MEDIUM, Difficulty.HARD]
         for q_order, (text, options) in enumerate(self.random.sample(demo.QUESTIONS, 12), start=1):
-            question = Question.objects.create(quiz=quiz, order=q_order, text=text)
+            question = ExamQuestion.objects.create(exam=exam, order=q_order, text=text,
+                                                   difficulty=difficulties[q_order % 4])
             shuffled = list(enumerate(options))
             self.random.shuffle(shuffled)
             for o_order, (original, option_text) in enumerate(shuffled, start=1):
-                Option.objects.create(question=question, order=o_order, text=option_text,
-                                      is_correct=original == 0)
-
-    def add_blocks(self, lesson):
-        if lesson.kind == LessonKind.HOMEWORK:
-            TranscriptBlock.objects.create(lesson=lesson, order=1, text=demo.HOMEWORK_TEXT)
-            return
-        if lesson.kind == LessonKind.LIVE:
-            TranscriptBlock.objects.create(
-                lesson=lesson, order=1,
-                text="Mentor bilan onlayn uchrashuv: bo'lim bo'yicha savollaringizga javob, chegaraviy namunalarni birgalikda tahlil qilish.")
-            return
-        for order, text in enumerate(demo.PARAGRAPHS, start=1):
-            TranscriptBlock.objects.create(lesson=lesson, order=order * 2, text=text.format(title=lesson.title))
-        title, text = self.random.choice(demo.CALLOUTS)
-        TranscriptBlock.objects.create(lesson=lesson, order=3, kind="callout", title=title, text=text)
-
-    def add_samples(self, lesson, count, offset, expert):
-        for n in range(count):
-            i = (offset + n) % len(demo.SAMPLE_PROMPTS)
-            sample = RatingSample.objects.create(
-                lesson=lesson, order=n + 1, title=f"Namuna {n + 1}", prompt=demo.SAMPLE_PROMPTS[i],
-                expert_level=demo.EXPERT_LEVELS[i] if expert else "",
-            )
-            sample.audio.save(f"sample-{lesson.pk}-{n + 1}.wav", make_audio(base=180 + 40 * i))
+                ExamOption.objects.create(question=question, order=o_order, text=option_text,
+                                          is_correct=original == 0)

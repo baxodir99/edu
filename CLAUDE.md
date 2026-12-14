@@ -7,6 +7,8 @@ Har bir ishdan keyin "Holat" va "Tarix" yangilanadi.
 
 ## Birinchi o'qiladigan fayllar
 
+0. **`../EduFlow-backend-spec.md`** — dizayner spetsifikatsiyasi (2026-12-12). 2026-12-14 dan ish
+   SHU bo'yicha, lekin foydalanuvchi qarorlari ustun (pastdagi "Spetsifikatsiyadan farqlar").
 1. [REJA.md](REJA.md) — nomzod yo'li, foydalanuvchi qarorlari (qoidalar), bosqichlar va sanalar.
 2. [docs/API.md](docs/API.md) — frontend bilan shartnoma. Endpoint qo'shilsa/o'zgarsa — shu yerga yoziladi.
 3. Frontend: `edu/front`, branch **`newD`** (repo Nurillokhon/onlineEdu — boshqa
@@ -16,9 +18,10 @@ Har bir ishdan keyin "Holat" va "Tarix" yangilanadi.
 ## Konvensiyalar
 
 - API: `/api/v1/...`, oxirida `/` yo'q (`APPEND_SLASH=False`), camelCase
-  (`djangorestframework-camel-case`), holat/xato kodlari snake_case.
-- Xato: `{"detail", "code", "fields"}` — `apps/common/exceptions.py`. Biznes
-  xatosi: `raise ApiError("kod", "matn", status_code=..., fields=..., retry_after=...)`.
+  (`djangorestframework-camel-case`), holat kodlari snake_case, xato kodlari KATTA harf.
+- Xato: `{"error": {"code", "message", "details"}}` (spets 7-bo'lim) — `apps/common/exceptions.py`.
+  Biznes xatosi: `raise ApiError("kod", "matn", status_code=..., fields=..., retry_after=...)` —
+  kod servisda snake_case, javobda KATTA harf; `fields` va qo'shimchalar `details` ichida.
 - Biznes mantig'i `services/` da, view'lar yupqa.
 - Urinishlar limiti: `apps/common/limits.py` (keshda; serverda umumiy kesh — `CACHE_URL`).
 - Tashqi tizim: `apps/integrations/<nom>.py`, `is_mock()` bo'yicha mock/real.
@@ -55,8 +58,27 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna
 | 2. Kurs kontenti | ✅ 2026-12-12 — branch `phase-2-courses`; 65 test, qamrov 97% |
 | 3. Guruh + ariza | ✅ 2026-12-12 — branch `phase-3-groups`; 97 test, qamrov 96% |
 | 4. To'lov | ✅ 2026-12-12 — branch `phase-4-payments`; 116 test, qamrov 97% |
-| 5. O'qish mexanizmi | ⏳ keyingi |
-| 6–9 | REJA.md ga qarang |
+| 5. Kontent (spets bo'yicha) | 🔄 2026-12-14 — branch `phase-5-content`; 123 test, qamrov 98%. Commit qilinmagan |
+| 6. Guruh va qabul | ⏳ mentor, bo'limlar jadvali, o'rin qo'shilganda qayta ochilish |
+| 7. O'qish mexanizmi | ⏳ recompute, progress, material, test, topshiriq |
+| 8. Zoom | keyinroq (API yo'q — admin havolani qo'lda qo'yadi) |
+| 9. Admin API `/api/admin/v1` | ⏳ (frontendini boshqa odam yozadi) |
+| 10. Sertifikat · 11. Infra | ⏳ |
+
+### Spetsifikatsiyadan farqlar (foydalanuvchi qarorlari, 2026-12-12…14)
+
+- To'lov — **billing (birdarcha)**, Click/Payme emas.
+- **Versiyalash yo'q** (Content/ContentRelease, linked/copy): kurs = dastur, tahrir darhol hammaga.
+- **Oqim (Intake) yo'q**: kurs → guruh → nomzod. Narx **kursda**; o'rinlar sonini admin kiritadi.
+- Joy to'lsa qabul yopiladi, to'lamaganlar reject; admin o'rin qo'shsa — ochiladi, avval tasdiqlanganlar
+  "qayta to'lov olish" bilan darhol invoice oladi (+SMS), yangilar oddiy ariza beradi.
+- Dars turlari spets bo'yicha 7 ta; `discussion` yo'q.
+- Jonli dars zanjirni to'sadi; bo'limlar guruh jadvali bo'yicha ochiladi (mentor oldinroq ochishi mumkin);
+  jonli dars Zoom'da hammaga ochiq (progressdan qat'i nazar). Qoldirsa — yozuvni 95% ko'radi yoki
+  mentor belgilaydi; qatnashuv ≥50%.
+- Bo'lim testi: urinishlar tugasa materiallar qayta, yana shuncha urinish — guruh tugaguncha.
+- Avtomatik chiqarish yo'q: kurs oxirida admin "sertifikat beriladi/yo'q" belgilaydi.
+- OneID, Zoom API, S3, Celery — keyinroq. Diplom/mehnat — yo'q.
 
 Git: `origin` = github.com/baxodir99/edu (2026-12-12 da bo'sh edi), asosiy branch `main`.
 Baza: hozircha SQLite (foydalanuvchi qarori, 2026-12-12); PostgreSQL keyin ochiladi.
@@ -71,13 +93,19 @@ Commit/push — faqat foydalanuvchi aytganda.
 - `/auth/sms/send` (reset_password) notanish raqamga ham 200 qaytaradi — ataylab.
 - Login: xodim (mentor/admin) nomzod API'siga kira olmaydi — `invalid_credentials`.
 - Kurs sahifasi (`GET /courses/{id}`) dars mazmunini **bermaydi** — faqat reja.
-  Mazmun (video, matn, namunalar) 5-bosqichda yozilganlarga alohida endpoint.
-  `RatingSample.expert_level` va `Option.is_correct` hech qachon nomzodga ketmasin
-  (test: `test_dars_mazmuni_va_javoblar_chiqmaydi`).
+  Mazmun 7-bosqichda `.../material` orqali. `AssignmentPart.expert_level`,
+  `ExamOption.is_correct`, `QuizOption.is_correct/match_key`, `QuizQuestion.answer_text`
+  hech qachon javobdan oldin nomzodga ketmasin (test: `test_dars_mazmuni_va_javoblar_chiqmaydi`).
+- Dars materiali turiga qarab alohida jadvalda (`LessonText/Pdf/Video/Zoom/Quiz/Assignment`,
+  `Slide`), `lesson.material` qaytaradi. Dars **turi yaratilgandan keyin o'zgarmaydi** (admin'da readonly).
+- Matn darsi HTML'i `nh3` bilan tozalanadi (`clean_html`); admin muharriri Trix — `<p>` ni
+  tanimaydi, xatboshilar `<div>…<br><br>…</div>`.
+- PDF sahifalari `pypdf` bilan sanaladi (`LessonPdf.page_count`, admin'da o'zgartirilmaydi).
 - Katalog annotatsiyalari subquery bilan (`services/catalog.py`): bir nechta
   JOIN + `Avg` qatorlarni ko'paytirib o'rtachani buzadi.
 - Jonli dars vaqti/havolasi kursda emas — guruhda (3-bosqich).
-- Bo'lim testi savolida aynan bitta to'g'ri variant (admin formset tekshiradi).
+- Bo'lim testi savolida aynan bitta to'g'ri variant (admin formset tekshiradi). Kichik test
+  savollari turiga qarab: single — 1, multi — ≥1, match — har variantda juftlik, short — variantsiz.
 - Joy to'ldi = `Application.paid_at` borlar soni (`CourseGroup.paid_count`), tasdiqlanganlar emas.
 - Til sertifikati `PRIVATE_MEDIA_ROOT` da — veb-server bermaydi; admin havolasi
   `/admin/files/certificate/<id>` (faqat xodim). Serverda `private_media/` nginx'ga ochilmasin.
@@ -106,3 +134,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-12 | `seed_demo`: 3 kurs (Speaking, Writing — pullik; Test tuzish — tekin), 14 bo'lim, 91 dars, 168 savol; muqova/avatar Pillow bilan, audio — generatsiya qilingan ohang, video — Pexels kliplari |
 | 2026-12-12 | 2-bosqich `main` ga (502da17). 3-bosqich (`phase-3-groups`): `apps/admissions` — CourseGroup, Application (bitta kursga bitta faol ariza, rad etilsa qayta), til sertifikati (private storage); `apps/learning` — Enrollment (minimal, 5-bosqichda kengayadi); admin: guruh hisoblagichlari, ariza ko'rib chiqish, ommaviy tasdiqlash; 4 endpoint (diplom/mehnat hujjatlari olib tashlandi — foydalanuvchi qarori); `seed_demo` ga guruhlar va nomzodlar |
 | 2026-12-12 | Diplom/mehnat hujjatlari olib tashlandi (foydalanuvchi: hozircha kerak emas). 3-bosqich `main` ga (df25652). 4-bosqich (`phase-4-payments`): `apps/payments` — Invoice; `integrations/billing.py` (registration'dagi birdarcha shlyuzi: login/invoice-create/check); approve → invoice, reject → bekor; `mark_paid` → `paid_at` + Enrollment, joy to'lsa guruh yopiladi; muddat (30 kun); webhook; `process_payments` cron; admin (tekshirish, qayta ochish, qo'lda to'langan); `GET /payments`, `mock-pay`; seed_demo ga invoice'lar |
+| 2026-12-14 | Dizayner spetsifikatsiyasi (`../EduFlow-backend-spec.md`) o'rganildi, farqlar foydalanuvchi bilan kelishildi (yuqorida). 5-bosqich (`phase-5-content`): xato formati spets bo'yicha; 7 dars turi + materiallar (matn/PDF/slaydlar/jonli/video/kichik test/topshiriq), bo'lim testi bank (qiyinlik, faol, aralashtirish, qaytib bo'lmaslik; standart 70%/30 daq); narx guruhdan kursga; o'rinlar soni majburiy; admin (turiga qarab material, Trix muharriri); `seed_demo` 7 tur bilan (PDF/slaydlar Pillow'da) |

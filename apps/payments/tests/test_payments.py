@@ -35,7 +35,7 @@ class Base(TestCase):
         cache.clear()
         self.admin = User.objects.create_superuser(phone="998930000001", password=PASSWORD)
         self.course = make_course()
-        self.group = make_group(self.course, capacity=2, price=1_500_000)
+        self.group = make_group(self.course, capacity=2)
 
     def approved(self, group=None, user=None):
         user = user or candidate()
@@ -62,7 +62,7 @@ class InvoiceLifecycleTests(Base):
         self.assertEqual(invoice.last_error, "")
 
     def test_tekin_guruh_darhol_tolangan(self):
-        _, invoice = self.approved(make_group(self.course, title="Bepul", price=0))
+        _, invoice = self.approved(make_group(make_course(title="Bepul", price=0), title="Bepul"))
         self.assertEqual(invoice.status, "paid")
         self.assertEqual(Enrollment.objects.count(), 1)
 

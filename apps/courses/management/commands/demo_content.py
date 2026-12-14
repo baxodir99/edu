@@ -117,10 +117,27 @@ SAMPLE_PROMPTS = [
 ]
 EXPERT_LEVELS = ["B1", "B2", "A2", "C1", "B2"]
 
-DISCUSSION_PROMPTS = [
-    "Sizning tajribangizda baholovchilar o'rtasidagi eng katta tafovut qaysi mezonda bo'lgan? Nima sababdan?",
-    "Chegaraviy javobni (masalan, B1/B2) baholaganda nimaga tayanasiz? Misol keltiring.",
-    "Rubrikadagi qaysi tavsif sizga eng noaniq tuyuladi va uni qanday aniqlashtirish mumkin?",
+SLIDE_BULLETS = [
+    ["Baho mezonga solishtirishdan chiqadi", "Umumiy taassurotga tayanmang", "Har mezonni alohida ko'ring"],
+    ["Chegaraviy javob: ikki qo'shni daraja", "Tavsiflarni qayta o'qing", "Tanlovingizni asoslang"],
+    ["Kalibrlash — umumiy standart", "Namunalar birgalikda tahlil qilinadi", "Tafovutlar muhokama qilinadi"],
+    ["Izoh: kuchli va zaif jihatlar", "Aniq misol keltiring", "Yaxshilash yo'lini ko'rsating"],
+]
+
+LIVE_AGENDA = ("Mentor bilan onlayn uchrashuv: bo'lim bo'yicha savol-javob, chegaraviy namunalarni "
+               "birgalikda tahlil qilish va uy vazifasi muhokamasi.")
+
+CHECK_QUESTIONS = [
+    {"kind": "single", "text": "O'qish jarayonida rivojlanishni qo'llab-quvvatlaydigan baholash turi qaysi?",
+     "options": [("Formativ", True), ("Summativ", False), ("Saralash", False)],
+     "explain": "Formativ baholash o'qish davomida qo'llaniladi va rivojlanishga yordam beradi."},
+    {"kind": "multi", "text": "Ishonchli baholashning belgilarini tanlang.",
+     "options": [("Aniq mezonlar", True), ("Kalibrlangan baholovchilar", True),
+                 ("Birinchi taassurot", False), ("Tasodifiy ball", False)]},
+    {"kind": "match", "text": "Atamani uning ma'nosi bilan moslashtiring.",
+     "options": [("Validity", False, "Haqqoniylik"), ("Reliability", False, "Ishonchlilik"),
+                 ("Rubric", False, "Baholash mezonlari jadvali")]},
+    {"kind": "short", "text": "CEFR shkalasidagi eng yuqori daraja qaysi? (masalan: B1)", "answer": "C2"},
 ]
 
 HOMEWORK_TEXT = "Namunani tinglang (o'qing), rubrika asosida baho qo'ying va bahoingizni har bir mezon bo'yicha 50–80 so'z bilan asoslang."

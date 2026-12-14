@@ -40,6 +40,7 @@ class CourseListSerializer(serializers.ModelSerializer):
             "title",
             "category",
             "access",
+            "price",
             "cover",
             "level",
             "mentor",
@@ -70,13 +71,14 @@ class RequirementSerializer(serializers.ModelSerializer):
 
 
 class LessonOutlineSerializer(serializers.ModelSerializer):
-    """Kurs sahifasidagi reja: dars mazmuni (video, matn) bu yerda yo'q — 5-bosqichda, yozilganlarga."""
+    """Kurs sahifasidagi reja: dars mazmuni (video, matn, savollar) bu yerda yo'q —
+    yozilganlarga alohida `.../material` endpointi (7-bosqich)."""
 
     number = serializers.SerializerMethodField()
 
     class Meta:
         model = Lesson
-        fields = ("id", "number", "kind", "title", "duration")
+        fields = ("id", "number", "type", "title", "duration_min")
 
     def get_number(self, obj) -> str:
         return obj.number
@@ -98,11 +100,11 @@ class ModuleSerializer(serializers.ModelSerializer):
         return lessons
 
     def get_duration(self, obj) -> str:
-        return obj.duration_label or format_minutes(sum(l.duration for l in obj.lessons.all()))
+        return obj.duration_label or format_minutes(60 * sum(l.duration_min for l in obj.lessons.all()))
 
     def get_exam_id(self, obj) -> str | None:
-        quiz = getattr(obj, "quiz", None)
-        return str(quiz.id) if quiz else None
+        exam = getattr(obj, "exam", None)
+        return str(exam.id) if exam else None
 
     @extend_schema_field(LessonOutlineSerializer(many=True))
     def get_lessons(self, obj):

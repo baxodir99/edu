@@ -29,7 +29,7 @@ def published_courses():
 
 def course_detail_queryset():
     lessons = Lesson.objects.order_by("order", "created_at")
-    modules = Module.objects.select_related("quiz").prefetch_related(Prefetch("lessons", lessons))
+    modules = Module.objects.select_related("exam").prefetch_related(Prefetch("lessons", lessons))
     return published_courses().prefetch_related(
         "requirements",
         Prefetch("modules", modules.order_by("order", "created_at")),

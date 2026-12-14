@@ -65,9 +65,9 @@ class RegisterFlowTests(CacheClearMixin, TestCase):
     def test_notogri_kod(self):
         res = self.register(smsCode="000001")
         self.assertEqual(res.status_code, 400)
-        self.assertEqual(res.json()["code"], "invalid_code")
-        self.assertIn("smsCode", res.json()["fields"])
-        self.assertEqual(res.json()["attemptsLeft"], 4)
+        self.assertEqual(res.json()["error"]["code"], "INVALID_CODE")
+        self.assertIn("smsCode", res.json()["error"]["details"]["fields"])
+        self.assertEqual(res.json()["error"]["details"]["attemptsLeft"], 4)
         self.assertFalse(User.objects.exists())
 
     def test_kod_bir_marta_va_5_urinish(self):
@@ -75,7 +75,7 @@ class RegisterFlowTests(CacheClearMixin, TestCase):
         for _ in range(5):
             self.register_with(session, "999999")
         res = self.register_with(session, CODE)  # to'g'ri kod ham endi o'tmaydi
-        self.assertEqual(res.json()["code"], "invalid_code")
+        self.assertEqual(res.json()["error"]["code"], "INVALID_CODE")
 
     def register_with(self, session, code):
         return self.client.post("/api/v1/auth/register", {
@@ -85,42 +85,42 @@ class RegisterFlowTests(CacheClearMixin, TestCase):
     def test_kod_muddati_tugagan(self):
         session = self.send_code().json()["smsSessionId"]
         PhoneCode.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
-        self.assertEqual(self.register_with(session, CODE).json()["code"], "invalid_code")
+        self.assertEqual(self.register_with(session, CODE).json()["error"]["code"], "INVALID_CODE")
 
     def test_kod_boshqa_raqamga_yaramaydi(self):
         session = self.send_code(phone="998935550000").json()["smsSessionId"]
-        self.assertEqual(self.register_with(session, CODE).json()["code"], "invalid_code")
+        self.assertEqual(self.register_with(session, CODE).json()["error"]["code"], "INVALID_CODE")
 
     def test_parol_siyosati(self):
         res = self.register(password="oddiyparol")
         self.assertEqual(res.status_code, 400)
-        self.assertEqual(res.json()["code"], "validation_error")
-        self.assertIn("password", res.json()["fields"])
+        self.assertEqual(res.json()["error"]["code"], "VALIDATION_ERROR")
+        self.assertIn("password", res.json()["error"]["details"]["fields"])
 
     def test_jshshir_band(self):
         make_candidate(phone="998935550000")
         res = self.client.post("/api/v1/auth/citizen", {"pinfl": PINFL, "passport": PASSPORT},
                                format="json")
-        self.assertEqual((res.status_code, res.json()["code"]), (409, "already_registered"))
+        self.assertEqual((res.status_code, res.json()["error"]["code"]), (409, "ALREADY_REGISTERED"))
 
     def test_raqam_band_kod_yuborilmaydi(self):
         make_candidate(pinfl="30101900000025")
         res = self.send_code()
-        self.assertEqual((res.status_code, res.json()["code"]), (409, "phone_taken"))
+        self.assertEqual((res.status_code, res.json()["error"]["code"]), (409, "PHONE_TAKEN"))
 
     def test_iiv_topmadi_va_ishlamayapti(self):
         res = self.client.post("/api/v1/auth/citizen", {"pinfl": PINFL, "passport": "XX1234567"},
                                format="json")
-        self.assertEqual((res.status_code, res.json()["code"]), (400, "citizen_not_found"))
+        self.assertEqual((res.status_code, res.json()["error"]["code"]), (400, "CITIZEN_NOT_FOUND"))
         res = self.client.post("/api/v1/auth/citizen", {"pinfl": PINFL, "passport": "ZZ1234567"},
                                format="json")
-        self.assertEqual((res.status_code, res.json()["code"]), (503, "service_unavailable"))
+        self.assertEqual((res.status_code, res.json()["error"]["code"]), (503, "SERVICE_UNAVAILABLE"))
 
     def test_notogri_format(self):
         res = self.client.post("/api/v1/auth/citizen", {"pinfl": "123", "passport": "A1"},
                                format="json")
         self.assertEqual(res.status_code, 400)
-        self.assertEqual(set(res.json()["fields"]), {"pinfl", "passport"})
+        self.assertEqual(set(res.json()["error"]["details"]["fields"]), {"pinfl", "passport"})
 
     def test_iiv_natijasi_keshlanadi(self):
         with mock.patch("apps.authentication.services.citizen.iiv.lookup",
@@ -137,7 +137,7 @@ class RegisterFlowTests(CacheClearMixin, TestCase):
         res = self.client.post("/api/v1/auth/citizen", {"pinfl": PINFL, "passport": PASSPORT},
                                format="json")
         self.assertEqual(res.status_code, 429)
-        self.assertGreater(res.json()["retryAfter"], 0)
+        self.assertGreater(res.json()["error"]["details"]["retryAfter"], 0)
 
 
 @override_settings(VERIFICATION_TEST_CODE=CODE)
@@ -159,20 +159,20 @@ class SmsSendTests(CacheClearMixin, TestCase):
     def test_captcha_shart_va_bir_martalik(self):
         res = self.client.post("/api/v1/auth/sms/send", {"phone": PHONE, "purpose": "register",
                                "captchaId": "soxta", "captchaAnswer": "1"}, format="json")
-        self.assertEqual(res.json()["code"], "invalid_captcha")
+        self.assertEqual(res.json()["error"]["code"], "INVALID_CAPTCHA")
         solved = captcha(self.client)
         self.client.post("/api/v1/auth/sms/send", {"phone": PHONE, "purpose": "register", **solved},
                          format="json")
         again = self.client.post("/api/v1/auth/sms/send",
                                  {"phone": "998935550000", "purpose": "register", **solved},
                                  format="json")
-        self.assertEqual(again.json()["code"], "invalid_captcha")
+        self.assertEqual(again.json()["error"]["code"], "INVALID_CAPTCHA")
 
     def test_qayta_yuborish_60_soniyadan_keyin(self):
         self.send()
         res = self.send()
-        self.assertEqual((res.status_code, res.json()["code"]), (429, "too_many_attempts"))
-        self.assertLessEqual(res.json()["retryAfter"], 61)
+        self.assertEqual((res.status_code, res.json()["error"]["code"]), (429, "TOO_MANY_ATTEMPTS"))
+        self.assertLessEqual(res.json()["error"]["details"]["retryAfter"], 61)
         PhoneCode.objects.update(created_at=timezone.now() - timedelta(seconds=61))
         self.assertEqual(self.send().status_code, 200)
 
@@ -193,7 +193,7 @@ class SmsSendTests(CacheClearMixin, TestCase):
         with mock.patch("apps.authentication.services.phone_codes.sms.send",
                         side_effect=IntegrationUnavailable("x")):
             res = self.send()
-        self.assertEqual((res.status_code, res.json()["code"]), (503, "service_unavailable"))
+        self.assertEqual((res.status_code, res.json()["error"]["code"]), (503, "SERVICE_UNAVAILABLE"))
         # Ketmagan SMS qayta so'rashni kuttirmaydi
         self.assertEqual(self.send().status_code, 200)
 
@@ -226,27 +226,27 @@ class LoginTests(CacheClearMixin, TestCase):
     def test_notogri_parol_bir_xil_xato(self):
         wrong_password = self.login(password="Notogri#1").json()
         wrong_phone = self.login(phone="998935550000").json()
-        self.assertEqual(wrong_password["code"], "invalid_credentials")
+        self.assertEqual(wrong_password["error"]["code"], "INVALID_CREDENTIALS")
         self.assertEqual(wrong_password, wrong_phone)
 
     def test_5_ta_xatodan_keyin_bloklanadi(self):
         for _ in range(5):
             self.login(password="Notogri#1")
         res = self.login()  # to'g'ri parol ham o'tmaydi
-        self.assertEqual((res.status_code, res.json()["code"]), (429, "too_many_attempts"))
-        self.assertIn("retryAfter", res.json())
+        self.assertEqual((res.status_code, res.json()["error"]["code"]), (429, "TOO_MANY_ATTEMPTS"))
+        self.assertIn("retryAfter", res.json()["error"]["details"])
 
     def test_xodim_va_nofaol_kira_olmaydi(self):
         make_staff()
-        self.assertEqual(self.login(phone="998935556677").json()["code"], "invalid_credentials")
+        self.assertEqual(self.login(phone="998935556677").json()["error"]["code"], "INVALID_CREDENTIALS")
         self.user.is_active = False
         self.user.save()
-        self.assertEqual(self.login().json()["code"], "invalid_credentials")
+        self.assertEqual(self.login().json()["error"]["code"], "INVALID_CREDENTIALS")
 
     def test_captcha_shart(self):
         res = self.client.post("/api/v1/auth/login", {"phone": PHONE, "password": PASSWORD,
                                "captchaId": "x", "captchaAnswer": "1"}, format="json")
-        self.assertEqual(res.json()["code"], "invalid_captcha")
+        self.assertEqual(res.json()["error"]["code"], "INVALID_CAPTCHA")
 
 
 class TokenTests(CacheClearMixin, TestCase):
@@ -266,7 +266,7 @@ class TokenTests(CacheClearMixin, TestCase):
         self.assertEqual(set(res.json()), {"access", "refresh"})
         old = self.client.post("/api/v1/auth/refresh", {"refresh": self.tokens["refresh"]},
                                format="json")
-        self.assertEqual((old.status_code, old.json()["code"]), (401, "token_not_valid"))
+        self.assertEqual((old.status_code, old.json()["error"]["code"]), (401, "TOKEN_NOT_VALID"))
 
     def test_logout(self):
         res = self.client.post("/api/v1/auth/logout", {"refresh": self.tokens["refresh"]},
@@ -279,9 +279,9 @@ class TokenTests(CacheClearMixin, TestCase):
     def test_tokensiz_401(self):
         res = APIClient().get("/api/v1/me")
         self.assertEqual(res.status_code, 401)
-        self.assertEqual(res.json()["code"], "not_authenticated")
+        self.assertEqual(res.json()["error"]["code"], "NOT_AUTHENTICATED")
         res = APIClient().get("/api/v1/me", HTTP_AUTHORIZATION="Bearer soxta")
-        self.assertEqual(res.json()["code"], "token_not_valid")
+        self.assertEqual(res.json()["error"]["code"], "TOKEN_NOT_VALID")
 
 
 @override_settings(VERIFICATION_TEST_CODE=CODE)
@@ -313,13 +313,13 @@ class PasswordTests(CacheClearMixin, TestCase):
         res = self.client.post("/api/v1/auth/password/reset", {
             "phone": PHONE, "smsSessionId": str(record.id), "smsCode": CODE,
             "newPassword": "Yangi#2026"}, format="json")
-        self.assertEqual(res.json()["code"], "invalid_code")
+        self.assertEqual(res.json()["error"]["code"], "INVALID_CODE")
 
     def test_parolni_ozgartirish(self):
         client = client_for(self.user)
         bad = client.post("/api/v1/me/password", {"oldPassword": "Notogri#1",
                           "newPassword": "Yangi#2026"}, format="json")
-        self.assertIn("oldPassword", bad.json()["fields"])
+        self.assertIn("oldPassword", bad.json()["error"]["details"]["fields"])
         res = client.post("/api/v1/me/password", {"oldPassword": PASSWORD,
                           "newPassword": "Yangi#2026"}, format="json")
         self.assertEqual(res.status_code, 200)

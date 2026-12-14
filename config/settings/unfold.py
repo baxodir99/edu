@@ -49,12 +49,32 @@ NAVIGATION = [
             {
                 "title": "Bo'lim testlari",
                 "icon": "quiz",
-                "link": reverse_lazy("admin:courses_quiz_changelist"),
+                "link": reverse_lazy("admin:courses_exam_changelist"),
             },
             {
-                "title": "Test savollari",
+                "title": "Savollar banki",
                 "icon": "help",
-                "link": reverse_lazy("admin:courses_question_changelist"),
+                "link": reverse_lazy("admin:courses_examquestion_changelist"),
+            },
+            {
+                "title": "Kichik testlar",
+                "icon": "checklist",
+                "link": reverse_lazy("admin:courses_lessonquiz_changelist"),
+            },
+            {
+                "title": "Kichik test savollari",
+                "icon": "live_help",
+                "link": reverse_lazy("admin:courses_quizquestion_changelist"),
+            },
+            {
+                "title": "Topshiriqlar",
+                "icon": "assignment_turned_in",
+                "link": reverse_lazy("admin:courses_lessonassignment_changelist"),
+            },
+            {
+                "title": "Topshiriq qismlari",
+                "icon": "headphones",
+                "link": reverse_lazy("admin:courses_assignmentpart_changelist"),
             },
             {
                 "title": "Mentorlar",

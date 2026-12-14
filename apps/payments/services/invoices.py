@@ -35,7 +35,7 @@ CHECK_BATCH = 300
 def issue(application):
     """Tasdiqlangan arizaga invoice. Narx 0 bo'lsa — darhol to'langan."""
     invoice = Invoice.objects.create(
-        application=application, user=application.candidate, amount=application.group.price,
+        application=application, user=application.candidate, amount=application.group.course.price,
         expires_at=timezone.now() + timedelta(days=settings.INVOICE_VALID_DAYS),
     )
     if invoice.amount == 0:

@@ -13,7 +13,7 @@ from apps.courses.models import Course, CourseAccess
 
 
 class CourseGroup(BaseModel):
-    """Pullik kursning bitta oqimi: sanalar, o'rinlar, narx, ariza qabul muddati."""
+    """Pullik kursning bitta oqimi: sanalar, o'rinlar, ariza qabul muddati. Narx — kursda."""
 
     course = models.ForeignKey(
         Course, verbose_name="kurs", on_delete=models.PROTECT, related_name="groups",
@@ -22,8 +22,7 @@ class CourseGroup(BaseModel):
     title = models.CharField("nomi", max_length=255, help_text="Masalan: Speaking — sentabr 2027.")
     starts_on = models.DateField("boshlanadi")
     ends_on = models.DateField("tugaydi")
-    capacity = models.PositiveIntegerField("o'rinlar soni", default=200, validators=[MinValueValidator(1)])
-    price = models.PositiveIntegerField("narxi (so'm)", help_text="Butun son, so'mda.")
+    capacity = models.PositiveIntegerField("o'rinlar soni", validators=[MinValueValidator(1)])
     admission_opens_at = models.DateTimeField("ariza qabuli boshlanadi")
     admission_closes_at = models.DateTimeField("ariza qabuli tugaydi")
     is_published = models.BooleanField("saytda ko'rinadi", default=False)

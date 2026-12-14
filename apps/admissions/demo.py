@@ -54,13 +54,13 @@ def seed(courses, admin=None):
         short = course.category
         groups.append(CourseGroup.objects.create(
             course=course, title=f"{short} — 1-oqim", starts_on=today + timedelta(days=20 + offset * 10),
-            ends_on=today + timedelta(days=80 + offset * 10), capacity=200, price=1_200_000 + offset * 300_000,
+            ends_on=today + timedelta(days=80 + offset * 10), capacity=200,
             admission_opens_at=now - timedelta(days=3), admission_closes_at=now + timedelta(days=14),
             is_published=True,
         ))
         groups.append(CourseGroup.objects.create(
             course=course, title=f"{short} — 2-oqim", starts_on=today + timedelta(days=100),
-            ends_on=today + timedelta(days=160), capacity=150, price=1_200_000 + offset * 300_000,
+            ends_on=today + timedelta(days=160), capacity=150,
             admission_opens_at=now + timedelta(days=40), admission_closes_at=now + timedelta(days=90),
             is_published=True,
         ))
