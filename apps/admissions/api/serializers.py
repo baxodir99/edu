@@ -5,7 +5,7 @@ from rest_framework import serializers
 from apps.common.validators import document_extension, max_file_size
 
 from ..models import Application, CourseGroup
-from ..services.applications import note_for
+from ..services.applications import can_reinvoice, note_for
 
 
 class GroupSerializer(serializers.ModelSerializer):
@@ -56,11 +56,13 @@ class ApplicationSerializer(serializers.ModelSerializer):
     note = serializers.SerializerMethodField()
     language_certificate = serializers.SerializerMethodField()
     paid = serializers.SerializerMethodField()
+    can_reinvoice = serializers.SerializerMethodField(
+        help_text="Guruhda joy ochildi: \"Qayta to'lov olish\" tugmasini ko'rsatish (POST .../reinvoice).")
 
     class Meta:
         model = Application
         fields = ("id", "course_id", "course", "group", "submitted_at", "status", "note",
-                  "language_certificate", "paid")
+                  "language_certificate", "paid", "can_reinvoice")
 
     def get_note(self, obj) -> str:
         return note_for(obj)
@@ -70,3 +72,6 @@ class ApplicationSerializer(serializers.ModelSerializer):
 
     def get_paid(self, obj) -> bool:
         return obj.paid_at is not None
+
+    def get_can_reinvoice(self, obj) -> bool:
+        return can_reinvoice(obj)

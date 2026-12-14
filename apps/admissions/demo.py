@@ -65,6 +65,18 @@ def seed(courses, admin=None):
             is_published=True,
         ))
 
+    # davom etayotgan guruh: 2 hafta oldin boshlangan, joy to'lgan — "joy ochilishi" va jonli darslarni ko'rish uchun
+    running = CourseGroup.objects.create(
+        course=paid[0], title=f"{paid[0].category} — 0-oqim (davom etmoqda)",
+        starts_on=today - timedelta(days=14), ends_on=today + timedelta(days=46), capacity=1,
+        admission_opens_at=now - timedelta(days=40), admission_closes_at=now - timedelta(days=16),
+        is_published=True,
+    )
+    groups.append(running)
+    for group in groups:
+        if group.course.mentor.user_id:
+            group.mentors.add(group.course.mentor.user_id)
+
     users = [_candidate(i, names) for i, names in enumerate(CANDIDATES, start=1)]
     first = groups[0]
     second = groups[2] if len(groups) > 2 else first
@@ -83,4 +95,29 @@ def seed(courses, admin=None):
     Application.objects.create(candidate=users[5], group=second)
     for course in free:
         Enrollment.objects.create(user=users[0], course=course)
+
+    # davom etayotgan guruh: biri to'lagan, ikkinchisi "joy to'ldi" bilan yopilgan (o'rin qo'shilsa qayta oladi)
+    winner = approve(Application.objects.create(candidate=users[5], group=running), admin)
+    waiting = approve(Application.objects.create(candidate=users[4], group=running), admin)
+    mark_paid(winner.invoices.get(), "demo")
+    _live_sessions(running, admin, now)
     return groups, users
+
+
+def _live_sessions(group, admin, now):
+    """Birinchi jonli dars o'tkazilgan (yozuvi bilan), ikkinchisi bugun kechqurun."""
+    sessions = list(group.live_sessions.select_related("lesson").order_by("lesson__module__order", "lesson__order"))
+    if sessions:
+        held = sessions[0]
+        held.starts_at = now - timedelta(days=7)
+        held.join_url = "https://zoom.us/j/1000000001"
+        held.recording_url = "https://example.uz/yozuvlar/jonli-1.mp4"
+        held.held_at, held.held_by = now - timedelta(days=7) + timedelta(minutes=95), admin
+        held.save()
+    if len(sessions) > 1:
+        today_one = sessions[1]
+        local = timezone.localtime(now)
+        today_one.starts_at = local.replace(hour=18, minute=0, second=0, microsecond=0) + timedelta(
+            days=0 if local.hour < 17 else 1)
+        today_one.join_url = "https://zoom.us/j/1000000002"
+        today_one.save()

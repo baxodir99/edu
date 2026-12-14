@@ -17,7 +17,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.admissions.models import ACTIVE_STATUSES, Application, ApplicationStatus, CourseGroup
+from apps.admissions.models import ACTIVE_STATUSES, Application, ApplicationStatus, CloseReason, CourseGroup
 from apps.integrations import billing
 from apps.integrations.base import IntegrationError
 from apps.learning.models import Enrollment
@@ -107,12 +107,15 @@ def cancel_pending(application, reason):
         status=InvoiceStatus.CANCELLED, cancel_reason=reason[:255], updated_at=timezone.now())
 
 
-def _auto_reject(application, reason):
+def _auto_reject(application, reason, code):
+    """`code` (CloseReason) — joy ochilsa ilgari tasdiqlanganlar qayta invoice oladi."""
     application.status = ApplicationStatus.REJECTED
     application.reject_reason = reason
-    application.reviewed_by = None
-    application.reviewed_at = timezone.now()
-    application.save(update_fields=["status", "reject_reason", "reviewed_by", "reviewed_at", "updated_at"])
+    application.closed_reason = code
+    application.save(update_fields=["status", "reject_reason", "closed_reason", "updated_at"])
+
+
+CODE_BY_REASON = {REASON_FULL: CloseReason.FULL, REASON_CLOSED: CloseReason.CLOSED}
 
 
 def close_group(group, reason):
@@ -121,7 +124,7 @@ def close_group(group, reason):
     count = 0
     for application in open_ones:
         cancel_pending(application, reason)
-        _auto_reject(application, reason)
+        _auto_reject(application, reason, CODE_BY_REASON[reason])
         count += 1
     return count
 
@@ -135,7 +138,7 @@ def expire_overdue(now=None):
             invoice.save(update_fields=["status", "updated_at"])
             application = invoice.application
             if application.status == ApplicationStatus.APPROVED and not application.paid_at:
-                _auto_reject(application, REASON_EXPIRED)
+                _auto_reject(application, REASON_EXPIRED, CloseReason.EXPIRED)
         count += 1
     return count
 
