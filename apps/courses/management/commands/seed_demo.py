@@ -1,5 +1,5 @@
 """Ko'rish va sinash uchun namuna ma'lumot: 3 kurs (bo'limlar, 7 turdagi darslar, testlar, sharhlar),
-guruhlar, to'qima nomzodlar va turli holatdagi arizalar.
+guruhlar, to'qima talabalar va turli holatdagi arizalar.
 
     venv/Scripts/python.exe manage.py seed_demo            # bo'sh bazaga
     venv/Scripts/python.exe manage.py seed_demo --reset    # mavjud kurs kontentini o'chirib, qaytadan
@@ -19,7 +19,7 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import Kind, User
 from apps.admissions import demo as admissions_demo
 from apps.learning import demo as learning_demo
 from apps.admissions.models import Application
@@ -229,13 +229,16 @@ class Command(BaseCommand):
             f"{Lesson.objects.count()} dars, {ExamQuestion.objects.count()} test savoli. "
             f"Mentor akkauntlari: {', '.join(m['phone'] for m in demo.MENTORS)} / {MENTOR_PASSWORD}\n"
             f"Guruhlar: {len(groups)}, arizalar: {Application.objects.count()}. "
-            f"Nomzodlar: {candidates[0].phone}-{candidates[-1].phone} / {admissions_demo.CANDIDATE_PASSWORD}"
+            f"Talabalar: {candidates[0].phone}-{candidates[-1].phone} / {admissions_demo.CANDIDATE_PASSWORD}"
         ))
 
     def make_mentor(self, data):
         user, _ = User.objects.get_or_create(
-            phone=data["phone"], defaults={"full_name": data["name"], "role": Role.MENTOR}
+            phone=data["phone"], defaults={"full_name": data["name"], "kind": Kind.STAFF}
         )
+        # admin panelga email kodi bilan kiradi (to'qima manzil)
+        user.email = f"mentor{data['phone'][-2:]}@edu.test"
+        user.role = None                 # mentorlik — guruhga biriktirish (admissions demo), rol emas
         user.set_password(MENTOR_PASSWORD)
         user.save()
         mentor = Mentor.objects.create(user=user, name=data["name"], position=data["position"], bio=data["bio"])

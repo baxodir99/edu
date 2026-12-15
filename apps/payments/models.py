@@ -18,7 +18,7 @@ class Invoice(BaseModel):
         "admissions.Application", verbose_name="ariza", on_delete=models.PROTECT, related_name="invoices"
     )
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, verbose_name="nomzod", on_delete=models.PROTECT, related_name="invoices"
+        settings.AUTH_USER_MODEL, verbose_name="talaba", on_delete=models.PROTECT, related_name="invoices"
     )
     amount = models.PositiveIntegerField("summa (so'm)")
     status = models.CharField("holati", max_length=10, choices=InvoiceStatus.choices,

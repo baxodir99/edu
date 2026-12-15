@@ -3,9 +3,9 @@ from datetime import date, timedelta
 
 from django.test import TestCase
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import User
 from apps.admissions.tests.factories import make_group
-from apps.common.tests.helpers import PASSWORD, make_staff
+from apps.common.tests.helpers import PASSWORD, make_mentor, make_staff
 from apps.courses.models import Lesson, LessonType, LessonZoom
 from apps.courses.tests.factories import make_course
 
@@ -59,8 +59,8 @@ class LiveSessionTests(TestCase):
     def test_kim_boshqaradi(self):
         group = make_group(self.course)
         session = group.live_sessions.get()
-        own = make_staff(phone="998935550001", role=Role.MENTOR)
-        other = make_staff(phone="998935550002", role=Role.MENTOR)
+        own = make_mentor(phone="998935550001")
+        other = make_mentor(phone="998935550002")
         group.mentors.add(own)
         self.assertTrue(live.can_manage(make_staff(), session))
         self.assertTrue(live.can_manage(own, session))

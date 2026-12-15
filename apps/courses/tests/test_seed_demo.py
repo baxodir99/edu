@@ -6,7 +6,7 @@ from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import Kind, User
 
 from ..management.commands import seed_demo
 from ..models import Course, ExamOption, ExamQuestion, Lesson, LessonPdf, Slide
@@ -23,7 +23,8 @@ class SeedDemoTests(TestCase):
     def test_toldiradi_va_api_da_korinadi(self):
         call_command("seed_demo", force=True, stdout=io.StringIO())
         self.assertEqual(Course.objects.count(), 3)
-        self.assertEqual(User.objects.filter(role=Role.MENTOR).count(), 3)
+        # mentorlar — rolsiz xodimlar, guruhlarga biriktirilgan (mentorlik rol emas)
+        self.assertEqual(User.objects.filter(kind=Kind.STAFF, role=None, mentor_profile__isnull=False).count(), 3)
         self.assertEqual(set(Lesson.objects.values_list("type", flat=True)),
                          {"zoom_video", "text", "pdf", "slides", "quiz", "task", "zoom"})
         # har darsning materiali bor
@@ -63,6 +64,10 @@ class SeedDemoTests(TestCase):
         self.assertEqual(TaskSubmission.objects.count(), 2)
         self.assertTrue(QuizSubmission.objects.filter(passed=True).exists())
         self.assertEqual(list(ExamAttempt.objects.values_list("passed", flat=True)), [False])
+        # mentorlar admin panelga email bilan kiradi; o'tkazilgan jonli darsda qatnashuv belgilangan
+        from apps.learning.models import Attendance
+        self.assertFalse(User.objects.filter(kind=Kind.STAFF, mentor_profile__isnull=False, email="").exists())
+        self.assertEqual(list(Attendance.objects.values_list("attended", flat=True)), [True])
 
         body = APIClient().get("/api/v1/courses").json()
         self.assertEqual(len(body), 3)

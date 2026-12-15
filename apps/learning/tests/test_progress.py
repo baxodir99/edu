@@ -6,9 +6,8 @@ from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.accounts.models import Role
 from apps.admissions.tests.factories import make_group
-from apps.common.tests.helpers import client_for, make_candidate, make_staff
+from apps.common.tests.helpers import client_for, make_candidate, make_mentor
 from apps.courses.models import (
     AssignmentPart, Exam, ExamOption, ExamQuestion, Lesson, LessonAssignment, LessonPdf, LessonQuiz, LessonText,
     LessonType, LessonVideo, LessonZoom, Module, QuizOption, QuizQuestion, Slide,
@@ -59,7 +58,7 @@ class ChainTests(TestCase):
     def setUp(self):
         self.course, self.lessons, self.exam = build_course()
         self.group = make_group(self.course, starts_on=date.today())
-        self.mentor = make_staff(phone="998935551111", role=Role.MENTOR)
+        self.mentor = make_mentor(phone="998935551111")
         self.group.mentors.add(self.mentor)
         self.user = make_candidate()
         Enrollment.objects.create(user=self.user, course=self.course, group=self.group)
@@ -163,7 +162,7 @@ class ChainTests(TestCase):
     def test_pdf_va_slayd_chegaradan_oshmaydi_va_qisman(self):
         self.finish_first_lessons()
         self.assertEqual(LessonProgress.objects.get(lesson=self.lessons["slaydlar"]).slides_viewed, 2)
-        # yangi nomzod: qisman ko'rgan
+        # yangi talaba: qisman ko'rgan
         other = make_candidate(phone="998901119999", pinfl="30101900009999")
         Enrollment.objects.create(user=other, course=self.course, group=self.group)
         self.client = client_for(other)

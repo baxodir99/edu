@@ -9,6 +9,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.accounts.serializers import UserSerializer
 from apps.common.limits import client_ip
+from apps.staff.services import auth as staff_auth
 
 from ..services import accounts, captcha, citizen, phone_codes
 from . import serializers as s
@@ -85,6 +86,7 @@ class RefreshView(TokenRefreshView):
 
     @extend_schema(tags=["auth"], summary="Tokenni yangilash")
     def post(self, request, *args, **kwargs):
+        staff_auth.reject_admin_refresh(str(request.data.get("refresh") or ""))
         return super().post(request, *args, **kwargs)
 
 

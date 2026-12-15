@@ -6,7 +6,7 @@ guruhdagi hamma uchun o'tilgan — zanjirda keyingi darslar ochiladi (7-bosqich)
 """
 from django.utils import timezone
 
-from apps.accounts.models import Role
+from apps.accounts.models import Kind
 from apps.courses.models import LessonType
 
 from ..models import LiveSession
@@ -37,10 +37,13 @@ def ensure_for_lesson(lesson):
 
 
 def can_manage(user, session):
-    """Admin — har qanday guruhda; mentor — faqat o'z guruhida."""
-    if user.role == Role.ADMIN or user.is_superuser:
-        return True
-    return user.role == Role.MENTOR and session.group.mentors.filter(pk=user.pk).exists()
+    """Rolida "live.update" bo'lgan xodim — har qanday guruhda; guruh mentori — o'z guruhida (`access`)."""
+    from apps.staff.services import access
+
+    if user.kind != Kind.STAFF:
+        return False
+    ids = access.group_ids(user, "live", "update")
+    return ids is None or (ids != [] and session.group.mentors.filter(pk=user.pk).exists())
 
 
 def mark_held(session, user):
@@ -54,7 +57,7 @@ def mark_held(session, user):
 
 def unmark_held(session):
     """Xato bosilgan bo'lsa. Ochilib ketgan darslar yopilmaydi — 7-bosqich qoidasi:
-    nomzod o'tgan joyi qayta qulflanmaydi."""
+    talaba o'tgan joyi qayta qulflanmaydi."""
     if not session.held_at:
         return False
     session.held_at, session.held_by = None, None

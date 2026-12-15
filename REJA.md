@@ -12,7 +12,7 @@ malaka oshirish platformasi. Hozir bu ish bilimera.uz (LearnWorlds) da qo'lda
 qilinmoqda: o'quvchilar qo'lda qo'shiladi, yakuniy topshiriq Google Form'da
 yig'iladi, baholar qo'lda solishtiriladi. Bizning tizim shularni avtomatlashtiradi.
 
-## Nomzod yo'li
+## Talaba yo'li
 
 ```
 Ro'yxatdan o'tish (JShShIR + pasport → IIV, telefon SMS kodi, email, parol)
@@ -22,21 +22,21 @@ Ro'yxatdan o'tish (JShShIR + pasport → IIV, telefon SMS kodi, email, parol)
  → To'lov (invoice; tekin guruhda bu qadam yo'q)
  → O'qish: bo'limlar → bo'lim testi → keyingi bo'lim
  → Yakuniy imtihon (namunalarni baholash, rasmiy baholar bilan solishtirish)
- → Admin guruh ro'yxatida ptichka qo'yadi → sertifikat → nomzod sahifasida
+ → Admin guruh ro'yxatida ptichka qo'yadi → sertifikat → talaba sahifasida
 ```
 
 ## Asosiy tushunchalar (modellar)
 
 | Tushuncha | Mazmuni |
 |---|---|
-| Foydalanuvchi | nomzod (IIV ma'lumotlari bilan); xodim: admin, mentor |
+| Foydalanuvchi | talaba (IIV ma'lumotlari bilan); xodim: admin, mentor |
 | Kurs (dastur) | bir marta tuziladi: bo'limlar → darslar (video, o'qish, baholash mashqi, muhokama, uy vazifasi, jonli dars), bo'lim testlari, yakuniy imtihon |
 | Guruh | kursning bitta oqimi: sanalar (1–2 oy), o'rinlar soni, narx (0 = tekin), ariza qabul muddati, bo'limlar ochilish sanalari, jonli dars vaqtlari |
 | Ariza | guruhga; hujjatlar; holat: qoralama → ko'rib chiqilmoqda → tasdiqlandi / rad etildi (sabab bilan) |
 | To'lov | invoice (registration'dagi billing'dan olinadi); kutilmoqda → to'landi / muddati o'tdi |
-| O'qish | nomzodning guruhdagi holati: darslar progressi, test urinishlari, holat (o'qimoqda / tugatdi / to'xtatildi / o'tolmadi) |
-| Yakuniy imtihon | namunalar to'plami + rasmiy baholar; nomzod bahosi bilan solishtirib ball |
-| Sertifikat | admin ptichkasi bo'yicha generatsiya (PDF + QR), nomzod kabinetida |
+| O'qish | talabaning guruhdagi holati: darslar progressi, test urinishlari, holat (o'qimoqda / tugatdi / to'xtatildi / o'tolmadi) |
+| Yakuniy imtihon | namunalar to'plami + rasmiy baholar; talaba bahosi bilan solishtirib ball |
+| Sertifikat | admin ptichkasi bo'yicha generatsiya (PDF + QR), talaba kabinetida |
 
 ## Qoidalar (foydalanuvchi qarorlari, 2026-12-11)
 
@@ -45,7 +45,7 @@ Kurs turlari:
 | | Pullik (guruh) | Tekin (ochiq) |
 |---|---|---|
 | Kim ochadi | admin, guruh sifatida | admin |
-| Ariza va tasdiq | kerak | yo'q — nomzod o'zi yoziladi |
+| Ariza va tasdiq | kerak | yo'q — talaba o'zi yoziladi |
 | To'lov | invoice | yo'q |
 | Jonli (Zoom) dars | har bo'limda bor | yo'q |
 | O'rinlar soni | bor (masalan 200) | cheklanmagan |
@@ -61,7 +61,7 @@ O'qish:
 - Darslar ketma-ket: darsni tugatsa keyingisi ochiladi (sanaga bog'liq emas).
 - Video kamida 95% ko'rilishi kerak.
 - Har bo'limda (pullik guruhda) bitta Zoom dars bo'ladi; vaqtini admin
-  belgilaydi — bitta vaqt, nomzod tanlamaydi.
+  belgilaydi — bitta vaqt, talaba tanlamaydi.
 - Bo'lim testi: o'tmasa — o'sha bo'limni qayta o'qiydi.
 - Urinishlar soni (bo'lim testi va yakuniy imtihon uchun alohida) va o'tish
   chegaralari — **admin panelda sozlanadi**.
@@ -80,7 +80,7 @@ Yakuniy imtihon va sertifikat:
 
 Rollar:
 - Xodimlar: **admin** va **mentor**.
-- Nomzodlar — oddiy foydalanuvchilar, alohida rol shart emas.
+- Talabalar — oddiy foydalanuvchilar, alohida rol shart emas.
 
 ## Bosqichlar
 
@@ -113,8 +113,11 @@ Frontendda hozir yo'q, backend bilan birga qo'shilishi kerak:
 - "Kurslarim"da "o'tolmadingiz" holati;
 - jonli darsda vaqt tanlash (agar shunday qaror qilinsa).
 
-Admin va mentor uchun alohida frontend yo'q — birinchi versiyada Django admin
-(unfold) ishlatiladi.
+~~Admin va mentor uchun alohida frontend yo'q — birinchi versiyada Django admin
+(unfold) ishlatiladi.~~ **2026-12-15 o'zgardi:** admin panel — alohida frontend (frontchi yozmoqda),
+backend — `/api/admin/v1` (9-bosqich, docs/API.md); Django admin texnik zaxira bo'lib qoladi.
+Rollar dinamik (ruxsatlar matritsasi), xodim faqat o'zi biriktirilgan guruhlarni ko'radi,
+kirish — email kod (yoki parol), sessiya 6 soat.
 
 ## 0-bosqich savollari — hal qilindi (2026-12-11)
 

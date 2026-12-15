@@ -36,15 +36,15 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     change_password_form = AdminPasswordChangeForm
     inlines = [CitizenInline]
 
-    list_display = ("phone", "full_name", "email", "role", "is_active", "date_joined")
-    list_filter = ("role", "is_active")
+    list_display = ("phone", "full_name", "email", "kind", "role", "is_active", "date_joined")
+    list_filter = ("kind", "role", "is_active")
     search_fields = ("phone", "full_name", "email", "citizen__pinfl")
     ordering = ("-date_joined",)
     readonly_fields = ("last_login", "date_joined")
 
     fieldsets = (
         (None, {"fields": ("phone", "password")}),
-        ("Ma'lumotlar", {"fields": ("full_name", "email", "role", "is_active")}),
+        ("Ma'lumotlar", {"fields": ("full_name", "email", "kind", "role", "is_active", "is_superuser")}),
         ("Vaqtlar", {"fields": ("last_login", "date_joined")}),
     )
     add_fieldsets = (

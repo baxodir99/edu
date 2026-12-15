@@ -6,10 +6,10 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts.models import CitizenProfile, Role, User
+from apps.accounts.models import CitizenProfile, Kind, User
 from apps.authentication.models import PhoneCode
 from apps.common.tests.helpers import (
-    PASSPORT, PASSWORD, PHONE, PINFL, CacheClearMixin, captcha, client_for, make_candidate, make_staff,
+    PASSPORT, PASSWORD, PHONE, PINFL, CacheClearMixin, captcha, client_for, make_candidate, make_mentor, make_staff,
 )
 from apps.integrations.base import IntegrationUnavailable
 
@@ -49,7 +49,7 @@ class RegisterFlowTests(CacheClearMixin, TestCase):
         self.assertEqual(body["user"]["phone"], PHONE)
 
         user = User.objects.get(phone=PHONE)
-        self.assertEqual(user.role, Role.CANDIDATE)
+        self.assertEqual((user.kind, user.role), (Kind.CANDIDATE, None))
         self.assertFalse(user.is_staff)
         self.assertEqual(user.citizen.pinfl, PINFL)
         self.assertEqual(user.citizen.passport_series, "AB")
@@ -338,16 +338,16 @@ class MeTests(TestCase):
 
 
 class StaffTests(TestCase):
-    def test_rol_admin_panel_ruxsatini_belgilaydi(self):
-        mentor = make_staff(role=Role.MENTOR)
+    def test_tur_admin_panel_ruxsatini_belgilaydi(self):
+        mentor = make_mentor()
         self.assertTrue(mentor.is_staff)
-        mentor.role = Role.CANDIDATE
+        mentor.kind = Kind.CANDIDATE
         mentor.save()
         self.assertFalse(mentor.is_staff)
 
     def test_superuser_admin(self):
         admin = User.objects.create_superuser(phone="998930000001", password=PASSWORD)
-        self.assertEqual((admin.role, admin.is_staff), (Role.ADMIN, True))
+        self.assertEqual((admin.kind, admin.is_staff), (Kind.STAFF, True))
 
     def test_admin_sahifalari_ochiladi(self):
         admin = User.objects.create_superuser(phone="998930000001", password=PASSWORD)

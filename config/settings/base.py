@@ -36,6 +36,8 @@ LOCAL_APPS = [
     "apps.integrations",
     "apps.accounts",
     "apps.authentication",
+    "apps.staff",
+    "apps.backoffice",
     "apps.courses",
     "apps.admissions",
     "apps.learning",
@@ -121,6 +123,11 @@ JSON_CAMEL_CASE = {
     "JSON_UNDERSCOREIZE": {"no_underscore_before_number": False, "ignore_fields": ("answers", "ratings", "comments"),
                            "ignore_keys": None},
 }
+
+# Admin panel (`/api/admin/v1`) sessiyasi: access 15 daqiqa, refresh 6 soat — keyin qayta kirish
+# (foydalanuvchi qarori, 2026-12-15). Talabaniki — SIMPLE_JWT.
+ADMIN_ACCESS_MINUTES = env.int("ADMIN_ACCESS_MINUTES", default=15)
+ADMIN_REFRESH_HOURS = env.int("ADMIN_REFRESH_HOURS", default=6)
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),

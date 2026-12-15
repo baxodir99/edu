@@ -1,4 +1,4 @@
-"""Nomzodning kursdagi o'qishi va guruhdagi jonli darslar. Progress va testlar — 7-bosqichda."""
+"""Talabaning kursdagi o'qishi va guruhdagi jonli darslar. Progress va testlar — 7-bosqichda."""
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -14,7 +14,7 @@ class EnrollmentStatus(models.TextChoices):
 
 class Enrollment(BaseModel):
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, verbose_name="nomzod", on_delete=models.PROTECT, related_name="enrollments"
+        settings.AUTH_USER_MODEL, verbose_name="talaba", on_delete=models.PROTECT, related_name="enrollments"
     )
     course = models.ForeignKey(
         "courses.Course", verbose_name="kurs", on_delete=models.PROTECT, related_name="enrollments"
@@ -26,6 +26,9 @@ class Enrollment(BaseModel):
     status = models.CharField("holati", max_length=10, choices=EnrollmentStatus.choices,
                               default=EnrollmentStatus.ACTIVE)
     completed_at = models.DateTimeField("tugatgan", null=True, blank=True)
+    last_activity_at = models.DateTimeField(
+        "oxirgi faollik", null=True, blank=True, editable=False,
+        help_text="Talaba kurs bilan oxirgi marta ishlagan vaqt (≈5 daq aniqlikda).")
 
     class Meta:
         verbose_name = "o'qish"
@@ -40,6 +43,20 @@ class Enrollment(BaseModel):
 
     def __str__(self):
         return f"{self.user} — {self.course}"
+
+
+class ActivityDay(models.Model):
+    """Talaba shu kuni kurs bilan ishladi (dars, test, topshiriq...) — bosh sahifadagi haftalik faollik
+    uchun. Kuniga bitta qator (`learning.services.activity.touch`)."""
+
+    enrollment = models.ForeignKey(Enrollment, verbose_name="o'qish", on_delete=models.CASCADE,
+                                   related_name="activity_days")
+    day = models.DateField("kun", db_index=True)
+
+    class Meta:
+        verbose_name = "faol kun"
+        verbose_name_plural = "faol kunlar"
+        constraints = [models.UniqueConstraint(fields=["enrollment", "day"], name="one_activity_per_day")]
 
 
 class LiveSession(BaseModel):
@@ -61,7 +78,7 @@ class LiveSession(BaseModel):
     )
     starts_at = models.DateTimeField("boshlanadi", null=True, blank=True)
     join_url = models.URLField("Zoom havolasi", max_length=500, blank=True,
-                               help_text="Darsdan oldin qo'yiladi. Nomzodlarga dars o'tkazilguncha ko'rinadi.")
+                               help_text="Darsdan oldin qo'yiladi. Talabalarga dars o'tkazilguncha ko'rinadi.")
     recording_url = models.URLField("yozuv havolasi", max_length=500, blank=True,
                                     help_text="Ixtiyoriy. Ko'rish majburiy emas.")
     held_at = models.DateTimeField("o'tkazildi", null=True, blank=True, editable=False)
@@ -84,8 +101,33 @@ class LiveSession(BaseModel):
         return self.held_at is not None
 
 
+class Attendance(BaseModel):
+    """Jonli darsda kim qatnashgani — mentor yoki admin belgilaydi (Zoom API yo'q).
+
+    Faqat yoziladi: zanjirni TO'SMAYDI — dars "O'tkazildi" bo'lsa hamma uchun o'tilgan
+    (foydalanuvchi qarori, 2026-12-14). Guruh progressida va talaba sahifasida ko'rinadi.
+    """
+
+    session = models.ForeignKey(LiveSession, verbose_name="jonli dars", on_delete=models.CASCADE,
+                                related_name="attendance")
+    enrollment = models.ForeignKey(Enrollment, verbose_name="o'qish", on_delete=models.CASCADE,
+                                   related_name="attendance")
+    attended = models.BooleanField("qatnashdi", default=False)
+    minutes = models.PositiveSmallIntegerField("necha daqiqa", null=True, blank=True)
+    marked_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="belgiladi", on_delete=models.SET_NULL,
+                                  null=True, blank=True, related_name="+")
+
+    class Meta:
+        verbose_name = "qatnashuv"
+        verbose_name_plural = "qatnashuv"
+        constraints = [models.UniqueConstraint(fields=["session", "enrollment"], name="one_mark_per_session")]
+
+    def __str__(self):
+        return f"{self.enrollment.user} — {'qatnashdi' if self.attended else 'qatnashmadi'}"
+
+
 class LessonProgress(BaseModel):
-    """Nomzodning bitta darsdagi izi. Holat (locked/current/completed) saqlanmaydi —
+    """Talabaning bitta darsdagi izi. Holat (locked/current/completed) saqlanmaydi —
     har so'rovda `services/progress.recompute()` hisoblaydi.
 
     `opened_at` — dars bir marta ochilgan bo'lsa, kurs o'zgarsa ham qayta yopilmaydi.
@@ -141,7 +183,7 @@ class TaskStatus(models.TextChoices):
 
 class TaskSubmission(BaseModel):
     """Topshiriq (TASK) javobi: har qismga daraja (+ izoh). Bitta dars — bitta qator;
-    mentor qaytarsa nomzod qayta yuboradi (qator yangilanadi). Zanjir mentorni kutmaydi."""
+    mentor qaytarsa talaba qayta yuboradi (qator yangilanadi). Zanjir mentorni kutmaydi."""
 
     enrollment = models.ForeignKey(Enrollment, verbose_name="o'qish", on_delete=models.CASCADE,
                                    related_name="task_submissions")
@@ -149,7 +191,7 @@ class TaskSubmission(BaseModel):
     status = models.CharField("holati", max_length=10, choices=TaskStatus.choices, default=TaskStatus.SUBMITTED)
     text = models.TextField("izoh / asoslash", blank=True)
     submitted_at = models.DateTimeField("yuborilgan")
-    mentor_comment = models.TextField("mentor izohi", blank=True, help_text="Nomzodga ko'rsatiladi.")
+    mentor_comment = models.TextField("mentor izohi", blank=True, help_text="Talabaga ko'rsatiladi.")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="tekshirdi", on_delete=models.SET_NULL,
                                     null=True, blank=True, related_name="+")
     reviewed_at = models.DateTimeField("tekshirilgan", null=True, blank=True)
@@ -214,6 +256,31 @@ class ExamAttempt(BaseModel):
 
     def __str__(self):
         return f"{self.enrollment.user} — {self.exam} ({self.cycle}-sikl)"
+
+
+class ExamGrant(BaseModel):
+    """Admin bergan qo'shimcha urinish (dizayn: "Qo'shimcha urinish berish").
+
+    Shu siklda ruxsat etilgan urinishlar `exam.attempts + extra`. Sikl tugamasidan (bo'lim materiallari
+    nollanmasidan) oldin beriladi; guruh tugagan bo'lsa ham test qayta ochiladi.
+    """
+
+    enrollment = models.ForeignKey(Enrollment, verbose_name="o'qish", on_delete=models.CASCADE,
+                                   related_name="exam_grants")
+    exam = models.ForeignKey("courses.Exam", verbose_name="bo'lim testi", on_delete=models.CASCADE, related_name="+")
+    cycle = models.PositiveIntegerField("sikl")
+    extra = models.PositiveSmallIntegerField("qo'shimcha urinish", default=1)
+    reason = models.CharField("sabab", max_length=255, blank=True)
+    granted_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="bergan", on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name="+")
+
+    class Meta:
+        verbose_name = "qo'shimcha urinish"
+        verbose_name_plural = "qo'shimcha urinishlar"
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"{self.enrollment.user} — {self.exam} (+{self.extra})"
 
 
 class ExamAnswer(models.Model):

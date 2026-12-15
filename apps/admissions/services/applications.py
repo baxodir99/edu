@@ -5,7 +5,7 @@ Qoidalar (REJA.md):
 - bitta kursga bir vaqtda bitta faol (ko'rib chiqilayotgan / tasdiqlangan) ariza;
 - rad etilgandan keyin qayta topshirish mumkin (yangi ariza) — qabul va joy bo'lsa;
 - tasdiqlangan, lekin joy to'lib / muddat o'tib avtomatik yopilgan ariza — joy qayta
-  ochilsa nomzod o'zi "Qayta to'lov olish" bilan yangi invoice oladi, admin qayta
+  ochilsa talaba o'zi "Qayta to'lov olish" bilan yangi invoice oladi, admin qayta
   tasdiqlamaydi; o'rin kim birinchi to'lasa shuniki (foydalanuvchi qarori, 2026-12-12).
 """
 import logging
@@ -52,7 +52,7 @@ def submit(user, group_id, language_certificate=None):
         raise _conflict("admission_closed", "Bu guruhga ariza qabul qilish yopiq.")
     ensure_seats(group)
     with transaction.atomic():
-        User.objects.select_for_update().get(pk=user.pk)  # bir nomzodning parallel so'rovlari navbatda
+        User.objects.select_for_update().get(pk=user.pk)  # bir talabaning parallel so'rovlari navbatda
         if Application.objects.filter(candidate=user, group__course=group.course,
                                       status__in=ACTIVE_STATUSES).exists():
             raise _conflict("already_applied", "Bu kursga arizangiz ko'rib chiqilmoqda yoki tasdiqlangan.")
@@ -84,7 +84,7 @@ def approve(application, reviewer):
 
 def reject(application, reviewer, reason):
     if not reason.strip():
-        raise ValueError("Rad etish sababini yozing — u nomzodga ko'rsatiladi.")
+        raise ValueError("Rad etish sababini yozing — u talabaga ko'rsatiladi.")
     if application.status == ApplicationStatus.REJECTED:
         raise ValueError("Ariza allaqachon rad etilgan.")
     if application.paid_at:

@@ -42,11 +42,13 @@ Testlarda tashqi tizimlarga so'rov ketmaydi; ma'lumotlar to'qima.
 apps/
   common/          BaseModel, xato formati, urinishlar hisoblagichi (limits)
   integrations/    IIV, SMS (mock/real), serverdagi xavfli sozlamalar tekshiruvi
-  accounts/        User (telefon bilan kiradi, rol: nomzod/mentor/admin), IIV profili, /me
+  accounts/        User (turi: talaba/xodim; xodimda dinamik rol), IIV profili, /me
   authentication/  CAPTCHA, SMS kod, ro'yxatdan o'tish, kirish, tokenlar, parolni tiklash
+  staff/           rollar va ruxsatlar matritsasi, amallar jurnali, xodimning email kod / parol bilan kirishi
+  backoffice/      admin panel API /api/admin/v1 (arizalar, guruhlar, talabalar, topshiriqlar, jonli dars)
   courses/         kurs, bo'lim, 6 turdagi dars, bo'lim testi savollari, mentor, sharh; katalog API
   admissions/      guruh, ariza (ixtiyoriy til sertifikati) va uni ko'rib chiqish
-  learning/        kursga yozilish (o'qish holati)
+  learning/        o'qish: zanjir, progress, kichik test, topshiriq, bo'lim testi, jonli dars, qatnashuv
   payments/        invoice (billing), to'lov holati, muddat, guruh yopilishi; cron: process_payments
 config/settings/   base, develop, production, test, unfold (admin menyusi)
 ```

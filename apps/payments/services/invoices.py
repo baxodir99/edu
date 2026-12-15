@@ -171,7 +171,7 @@ def check_pending(limit=CHECK_BATCH, now=None):
     """Billing'dan to'langanlarini topadi. Qaytaradi: (to'langan, hali to'lanmagan, xato).
 
     Yaqinda bekor qilingan / muddati o'tganlar ham tekshiriladi: billing ularni bilmaydi,
-    nomzod baribir to'lashi mumkin — bunday to'lov `needs_attention` bo'lib chiqadi.
+    talaba baribir to'lashi mumkin — bunday to'lov `needs_attention` bo'lib chiqadi.
     """
     now = now or timezone.now()
     recent = now - timedelta(days=settings.INVOICE_VALID_DAYS)

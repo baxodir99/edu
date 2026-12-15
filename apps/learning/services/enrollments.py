@@ -1,4 +1,4 @@
-"""Kursga yozilish. Tekin (ochiq) kursga — nomzodning o'zi; pullik guruhga — to'lovdan keyin (4-bosqich)."""
+"""Kursga yozilish. Tekin (ochiq) kursga — talabaning o'zi; pullik guruhga — to'lovdan keyin (4-bosqich)."""
 from django.db import IntegrityError, transaction
 from rest_framework import status
 

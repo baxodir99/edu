@@ -9,7 +9,7 @@ Har bir ishdan keyin "Holat" va "Tarix" yangilanadi.
 
 0. **`../EduFlow-backend-spec.md`** — dizayner spetsifikatsiyasi (2026-12-12). 2026-12-14 dan ish
    SHU bo'yicha, lekin foydalanuvchi qarorlari ustun (pastdagi "Spetsifikatsiyadan farqlar").
-1. [REJA.md](REJA.md) — nomzod yo'li, foydalanuvchi qarorlari (qoidalar), bosqichlar va sanalar.
+1. [REJA.md](REJA.md) — talaba yo'li, foydalanuvchi qarorlari (qoidalar), bosqichlar va sanalar.
 2. [docs/API.md](docs/API.md) — frontend bilan shartnoma. Endpoint qo'shilsa/o'zgarsa — shu yerga yoziladi.
 3. Frontend: `edu/front`, branch **`newD`** (repo Nurillokhon/onlineEdu — boshqa
    dasturchiniki, unga yozilmaydi). Mock funksiyalar `src/entities/*/api/requests.ts`
@@ -26,8 +26,16 @@ Har bir ishdan keyin "Holat" va "Tarix" yangilanadi.
 - Urinishlar limiti: `apps/common/limits.py` (keshda; serverda umumiy kesh — `CACHE_URL`).
 - Tashqi tizim: `apps/integrations/<nom>.py`, `is_mock()` bo'yicha mock/real.
   Real xato → `IntegrationError` / `IntegrationUnavailable` → servisda 503 `service_unavailable`.
-- Foydalanuvchi: `accounts.User`, login — telefon (`998XXXXXXXXX`). Rol: `candidate`,
-  `mentor`, `admin`; `is_staff` roldan avtomatik. Nomzod API orqali, xodim `/admin/` orqali kiradi.
+- Foydalanuvchi: `accounts.User`, login — telefon (`998XXXXXXXXX`). Turi (`kind`): `candidate` / `staff`;
+  `is_staff` turdan avtomatik. Xodimning ruxsatlari — dinamik `role` (FK `staff.Role` + `RolePermission`
+  matritsasi, 2026-12-15). Talaba — `/api/v1`, xodim — admin panel `/api/admin/v1` (email kod yoki parol),
+  texnik `/admin/` (Unfold).
+- Admin API: `apps/backoffice/api/` — har view `StaffView` (`resource` + `actions`), ro'yxat `common.page()`,
+  guruhga bog'liq ro'yxat/obyekt `self.scoped(qs, "<guruhga yo'l>")`, har o'zgartirishda
+  `staff.services.audit.record()`.
+- Atamalar (foydalanuvchi, 2026-12-15): hamma joyda **talaba** (kodda `candidate`) va **mentor**
+  ("nomzod", "fan eksperti", "tinglovchi" — ishlatilmaydi). Faqat demo dars matnidagi "nomzod" (imtihon
+  topshiruvchi ma'nosida) qoldi.
 - PK: biznes obyektlari UUID (`apps.common.models.BaseModel`).
 - Admin: django-unfold. **Yangi model qo'shilsa — `config/settings/unfold.py` dagi
   NAVIGATION ga ikonkasi bilan qo'shish.**
@@ -45,9 +53,10 @@ venv/Scripts/python.exe manage.py runserver
 
 Lokal `.env`: `DEBUG=True`, `INTEGRATION_MODE=mock`, `VERIFICATION_TEST_CODE=000000`,
 baza — SQLite. Lokal admin: `998900000000` (parol foydalanuvchiga aytilgan, faqat lokal).
-Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna nomzodlar
+Namuna mentorlar (`seed_demo`): `998900000011–13` / `mentor11–13@edu.test`, parol `Mentor#2026`
+(admin panelga email kod — lokal `000000`); namuna talabalar
 `998901000001–06`, parol `Sinov#2026` (to'qima, faqat lokal/test).
-`seed_demo` keyingi bosqichlarda kengaytiriladi (guruhlar, nomzodlar, arizalar...).
+`seed_demo` keyingi bosqichlarda kengaytiriladi (guruhlar, talabalar, arizalar...).
 
 ## Holat
 
@@ -62,18 +71,21 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna
 | 6. Guruh va qabul | ✅ 2026-12-14 — branch `phase-6-groups`, `main` ga f859122; 142 test, qamrov 98% |
 | 7a. O'qish: zanjir, material, progress | ✅ 2026-12-14 — branch `phase-7a-learning`, `main` ga 7957842; 160 test, qamrov 98% |
 | 7b. Kichik test, topshiriq, bo'lim testi, qayta ko'rish sikli | ✅ 2026-12-15 — branch `phase-7b-assessment`, `main` ga 495ccce; 174 test, qamrov 98% |
-| 8. Zoom | keyinroq (API yo'q — admin havolani qo'lda qo'yadi) |
-| 9. Admin API `/api/admin/v1` | ⏳ (frontendini boshqa odam yozadi) |
+| 8. Zoom qatnashuvi | 9a ichida (Zoom API yo'q — havola va qatnashuvni mentor qo'yadi) |
+| 9a. Admin API: kirish, rollar + mentorlik, jurnal, bosh sahifa, arizalar, guruhlar (+Excel), talabalar (+SMS, guruh almashtirish, qo'shimcha urinish), topshiriqlar, Zoom dars + qatnashuv | 🔄 2026-12-15 — branch `phase-9a-admin-api`; 225 test, qamrov 97%. Dizayn (admin panel artifact) bo'yicha qayta ko'rildi. Commit qilinmagan |
+| 9b. Muhokama: guruh chati (bitta guruhga bitta), mentor javobi, moderatsiya; tugab sertifikat berilgach yopiladi | ⏳ |
+| 9c. Admin API: kontent (kurs, bo'lim, dars, material, test banki + Excel, modul nazorati statistikasi, fayl yuklash) | ⏳ |
+| 9d. Admin API: foydalanuvchilar, xodimlar/rollar, to'lovlar, sozlamalar; talabalarni Excel'dan (Django admin) | ⏳ |
 | 10. Sertifikat · 11. Infra | ⏳ |
 
 ### Spetsifikatsiyadan farqlar (foydalanuvchi qarorlari, 2026-12-12…14)
 
 - To'lov — **billing (birdarcha)**, Click/Payme emas.
 - **Versiyalash yo'q** (Content/ContentRelease, linked/copy): kurs = dastur, tahrir darhol hammaga.
-- **Oqim (Intake) yo'q**: kurs → guruh → nomzod. Narx **kursda**; o'rinlar sonini admin kiritadi.
+- **Oqim (Intake) yo'q**: kurs → guruh → talaba. Narx **kursda**; o'rinlar sonini admin kiritadi.
 - Joy to'lsa qabul yopiladi, to'lamaganlar reject; admin o'rin qo'shsa — ochiladi, avval tasdiqlanganlar
   "qayta to'lov olish" bilan darhol invoice oladi (+SMS), yangilar oddiy ariza beradi.
-- Dars turlari spets bo'yicha 7 ta; `discussion` yo'q.
+- Dars turlari spets bo'yicha 7 ta; `discussion` dars turi yo'q (muhokama — guruh chati, 9b).
 - **Jonli dars (2026-12-14, 6-bosqichda aniqlandi — oldingi "jadval/95% yozuv" qarorining o'rniga):**
   guruhda har jonli darsga bitta seans (`learning.LiveSession`), mentor yoki admin o'tkazadi va
   "O'tkazildi" bosadi → guruhdagi HAMMA uchun dars o'tilgan, qatnashmagan bo'lsa ham. Yozuv ixtiyoriy,
@@ -82,6 +94,21 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna
   hammaga ochiq (progressdan qat'i nazar). Qatnashuv faqat yoziladi (8-bosqich), zanjirni to'smaydi.
   Darslar tartibi (Zoom bo'lim boshidami/oxiridami) — admin kiritgan tartib; spets/newD bo'yicha.
 - Guruhda bir nechta mentor (`CourseGroup.mentors`); kurs mentori — muallif.
+- **Admin panel (2026-12-15):** alohida frontend (frontchi yozmoqda, hali push qilmagan;
+  `Nurillokhon/onlineAdmin` — ESKI Akademia/v1edu uchun, bunga mos emas). Dizayn: "Ilm va Malaka — Admin
+  panel" (claude.ai artifact, 26 sahifa) — u bo'yicha qilinadi, lekin foydalanuvchi qarorlari ustun:
+  kontent kutubxonasi/versiyalar, oqim, 3-urinishdan keyin kursni to'xtatish, Click/Payme/qaytarish,
+  diplom, SMS 2FA/taklif, OneID — YO'Q (pastdagi qarorlar qoladi).
+- **Rollar va mentorlik (2026-12-15, foydalanuvchi):** "Super admin" — bosh admin. Boshqa rollar —
+  adminga yordamchilar (masalan, faqat arizalarni ko'radi yoki guruhlarni nazorat qiladi); rol ruxsati
+  HAMMA guruhga. **Mentor — rol emas:** admin xodimni guruhga mentor qilib biriktiradi, shu guruh unga
+  ko'rinadi, baholaydi (`access.MENTOR_PERMISSIONS`). Bo'limlar dizayn menyusi bo'yicha: `applications,
+  candidates, groups, live, tasks, discussions, courses, content, payments, staff, settings`. Boshlang'ich
+  rollar: Super admin, Kontent menejeri, Moderator, Moliyachi (`staff/migrations/_roles.py`). Kirish: email
+  kod (asosiy) + parol; access 15 daq, refresh 6 soat (uzaymaydi).
+- **Muhokama (2026-12-15, foydalanuvchi):** bitta guruhga bitta chat (dars turi emas). Guruh darslari
+  tugab sertifikat berilgach yozib bo'lmaydi. 9b-bosqich.
+- Kurslar pullik (dizayndagi "bepul" — xato). Ariza raqami — UUID; ro'yxatda `shortId` (8 belgi).
 - Bo'lim testi: urinishlar tugasa materiallar qayta, yana shuncha urinish — guruh tugaguncha.
   Qayta boshlanadi: video, matn, PDF, slaydlar; kichik test/topshiriq javoblari va jonli dars saqlanadi.
 - TASK: javob yuborgani yetarli (needs_review bo'lsa ham) — zanjir mentorni kutmaydi.
@@ -100,11 +127,11 @@ Commit/push — faqat foydalanuvchi aytganda.
 - SMS gateway URL'ida login/parol bor — xato matnini logga yozmaslik (faqat turini).
 - CAPTCHA bir martalik: noto'g'ri javobdan keyin ham yangisini olish kerak.
 - `/auth/sms/send` (reset_password) notanish raqamga ham 200 qaytaradi — ataylab.
-- Login: xodim (mentor/admin) nomzod API'siga kira olmaydi — `invalid_credentials`.
+- Login: xodim (mentor/admin) talaba API'siga kira olmaydi — `invalid_credentials`.
 - Kurs sahifasi (`GET /courses/{id}`) dars mazmunini **bermaydi** — faqat reja.
   Mazmun 7-bosqichda `.../material` orqali. `AssignmentPart.expert_level`,
   `ExamOption.is_correct`, `QuizOption.is_correct/match_key`, `QuizQuestion.answer_text`
-  hech qachon javobdan oldin nomzodga ketmasin (test: `test_dars_mazmuni_va_javoblar_chiqmaydi`).
+  hech qachon javobdan oldin talabaga ketmasin (test: `test_dars_mazmuni_va_javoblar_chiqmaydi`).
 - Dars materiali turiga qarab alohida jadvalda (`LessonText/Pdf/Video/Zoom/Quiz/Assignment`,
   `Slide`), `lesson.material` qaytaradi. Dars **turi yaratilgandan keyin o'zgarmaydi** (admin'da readonly).
 - Matn darsi HTML'i `nh3` bilan tozalanadi (`clean_html`); admin muharriri Trix — `<p>` ni
@@ -131,7 +158,7 @@ Commit/push — faqat foydalanuvchi aytganda.
   da `answers`, `ratings`, `comments`. Yangi UUID-kalitli lug'at maydoni qo'shilsa — shu ro'yxatga.
 - `Response(None)` bo'sh tana beradi — JSON `null` uchun `learning/api/views._maybe()`.
 - `newD` vaqtni epoch ms kutadi: `deadline`, `submittedAt` (`assessments.ms()`); qolgan joylarda ISO.
-- Material kiritilmagan dars zanjirni TO'SMAYDI (kontent xatosi nomzodni to'xtatmasin); bankda faol
+- Material kiritilmagan dars zanjirni TO'SMAYDI (kontent xatosi talabani to'xtatmasin); bankda faol
   savoli yo'q bo'lim testi ham to'smaydi.
 - Video: `_add_watched` — oshish real vaqt bilan cheklangan (+2 s, birinchi so'rov 15 s), ortig'i qirqiladi.
 - `GET` so'rovlari ham `opened_at/completed_at` yozadi (recompute on read — spets bo'yicha).
@@ -161,6 +188,28 @@ Commit/push — faqat foydalanuvchi aytganda.
 - Billing sozlamalari registration `.env` dagi INVOICE_URL/LOGIN/PASSWORD/SERVICE_ID/
   INVOICE_CHECK_TOKEN/SERVICE_AUTH_TOKEN bilan bir xil (bizda `BILLING_*`). `check` → W002.
 - Lokal kesh `locmem` — `runserver` qayta ishga tushsa limitlar nollanadi.
+- Admin tokeni (`scope: "admin"`, `StaffRefreshToken`) talabaning `/auth/refresh` ida rad etiladi — aks holda
+  6 soatlik sessiya 7 kunlikka aylanadi. Admin refresh `exp` ni ko'chirib qoldiradi (sessiya uzaymaydi).
+- `User.role` endi FK (`staff.Role`); eski "rol" — `kind`. Super admin = `role.locked` YOKI `is_superuser`
+  (`access.is_super`). Mentor ro'yxati (`limit_choices_to`) — `kind=staff`.
+- Guruhga bog'liq so'rovlar `StaffView.scoped(qs, "<guruhga yo'l>")` orqali — bo'lim va AMAL bo'yicha:
+  rolda ruxsat bo'lsa hamma guruh, faqat mentorlik bo'lsa o'z guruhlari. Yangi admin endpoint qo'shilsa —
+  shunday qilish (aks holda mentor boshqa guruhni ko'radi). Boshqa guruhniki → 404 (403 emas).
+- Yangi bo'lim (`Resource`) qo'shilsa: `staff/models.py` + migratsiya (choices) + kerak bo'lsa
+  `access.MENTOR_PERMISSIONS`/`GROUP_RESOURCES`. Super admin ruxsatlari soni = bo'limlar × 4 (testda 44).
+- Qo'shimcha urinish (`learning.ExamGrant`) sikl bo'yicha: `exam_state(..., grants)` va `assessments.grade()`
+  ikkalasi ham `exam.attempts + extra` ni hisoblaydi — birini o'zgartirsang ikkinchisini ham.
+- Talaba faolligi (`Enrollment.last_activity_at`, `ActivityDay`) faqat talaba so'rovlarida yoziladi
+  (`progress.find_enrollment`, `assessments._my_attempt` → `activity.touch`, 5 daq kesh). `recompute()` ga
+  qo'shilmasin — admin sahifani ochganda ham ishlaydi. `ActivityDay` Unfold'da yo'q (texnik hisoblagich).
+- Admin Excel — `openpyxl` (requirements/base.txt).
+- Admin API'da progress talaba API'si bilan bir manbadan: `backoffice/progress.snapshots()` →
+  `recompute(enrollment, modules)` (kurs tuzilmasi bir marta). Har talabaga ~6 so'rov — katta guruhda kesh kerak bo'lishi mumkin.
+- Email kod: `staff.EmailCode` (5 daq, 3 urinish, 60 s); notanish emailga ham bir xil javob. Lokal
+  `VERIFICATION_TEST_CODE` email kodiga ham ta'sir qiladi; Brevo kaliti bo'lmasa xat konsolga chiqadi.
+- `accounts/0002` qo'lda yozilgan (RenameField role→kind + ma'lumot): avtomatik migratsiya rollarni yo'qotardi.
+  `staff/0003` — 9a ning birinchi ko'rinishi qo'llangan bazani tuzatadi ("Mentor" roli → rolsiz, `students` →
+  `candidates` + `tasks`); yangi bazada deyarli hech narsa qilmaydi.
 
 ## Tarix
 
@@ -169,9 +218,11 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-11 | Loyiha noldan: reja (REJA.md), API shartnomasi, 1-bosqich — IIV, SMS (Kannel), CAPTCHA, ro'yxatdan o'tish, kirish, refresh/logout, parolni tiklash va o'zgartirish, /me, admin panel. Manbalar registration'dan: IIV (`users/services/personalization.py`), SMS (`certificates/services/sms.py`), SMS kod mantiqi (`users/services/sms_code.py`) |
 | 2026-12-12 | Git: github.com/baxodir99/edu, `main` ga 1-bosqich (b226366). 2-bosqich (`phase-2-courses`): `apps/courses` — Mentor, Course (access group/open), Requirement, Module, Lesson (6 tur, turiga qarab `clean()`), TranscriptBlock, RatingSample (ekspert bahosi yashirin), Quiz (vaqt/chegara/urinishlar admin sozlaydi), Question/Option, Review; admin (sortable inline, darsda turiga qarab maydonlar); `GET /courses`, `GET /courses/{id}`. Tuzatildi: xato formatida Django `Http404` yiqilardi (`common/exceptions.py`) |
 | 2026-12-12 | `seed_demo`: 3 kurs (Speaking, Writing — pullik; Test tuzish — tekin), 14 bo'lim, 91 dars, 168 savol; muqova/avatar Pillow bilan, audio — generatsiya qilingan ohang, video — Pexels kliplari |
-| 2026-12-12 | 2-bosqich `main` ga (502da17). 3-bosqich (`phase-3-groups`): `apps/admissions` — CourseGroup, Application (bitta kursga bitta faol ariza, rad etilsa qayta), til sertifikati (private storage); `apps/learning` — Enrollment (minimal, 5-bosqichda kengayadi); admin: guruh hisoblagichlari, ariza ko'rib chiqish, ommaviy tasdiqlash; 4 endpoint (diplom/mehnat hujjatlari olib tashlandi — foydalanuvchi qarori); `seed_demo` ga guruhlar va nomzodlar |
+| 2026-12-12 | 2-bosqich `main` ga (502da17). 3-bosqich (`phase-3-groups`): `apps/admissions` — CourseGroup, Application (bitta kursga bitta faol ariza, rad etilsa qayta), til sertifikati (private storage); `apps/learning` — Enrollment (minimal, 5-bosqichda kengayadi); admin: guruh hisoblagichlari, ariza ko'rib chiqish, ommaviy tasdiqlash; 4 endpoint (diplom/mehnat hujjatlari olib tashlandi — foydalanuvchi qarori); `seed_demo` ga guruhlar va talabalar |
 | 2026-12-12 | Diplom/mehnat hujjatlari olib tashlandi (foydalanuvchi: hozircha kerak emas). 3-bosqich `main` ga (df25652). 4-bosqich (`phase-4-payments`): `apps/payments` — Invoice; `integrations/billing.py` (registration'dagi birdarcha shlyuzi: login/invoice-create/check); approve → invoice, reject → bekor; `mark_paid` → `paid_at` + Enrollment, joy to'lsa guruh yopiladi; muddat (30 kun); webhook; `process_payments` cron; admin (tekshirish, qayta ochish, qo'lda to'langan); `GET /payments`, `mock-pay`; seed_demo ga invoice'lar |
 | 2026-12-14 | Dizayner spetsifikatsiyasi (`../EduFlow-backend-spec.md`) o'rganildi, farqlar foydalanuvchi bilan kelishildi (yuqorida). 5-bosqich (`phase-5-content`): xato formati spets bo'yicha; 7 dars turi + materiallar (matn/PDF/slaydlar/jonli/video/kichik test/topshiriq), bo'lim testi bank (qiyinlik, faol, aralashtirish, qaytib bo'lmaslik; standart 70%/30 daq); narx guruhdan kursga; o'rinlar soni majburiy; admin (turiga qarab material, Trix muharriri); `seed_demo` 7 tur bilan (PDF/slaydlar Pillow'da) |
 | 2026-12-14 | 5-bosqich `main` ga (970c416), push. 6-bosqich (`phase-6-groups`): foydalanuvchi bilan aniqlandi — guruhda bir nechta mentor; jonli dars guruhda 1 marta, mentor/admin "O'tkazildi" bosadi, qatnashmasa ham keyingisi ochiladi, yozuv ixtiyoriy; bo'lim sanalari yo'q (1-bo'lim `starts_on` da). Qilindi: `CourseGroup.mentors`, `learning.LiveSession` + signals + admin (ro'yxat amallari, sahifada "O'tkazildi"), `Application.approved_at/closed_reason`, `POST /applications/{id}/reinvoice`, `canReinvoice`, "joy ochildi" SMS admin saqlaganda; `seed_demo` ga davom etayotgan guruh (to'lgan, jonli darslar). Brauzerda tekshirildi: admin'da o'rin qo'shilsa SMS → API'da `canReinvoice` → qayta invoice, eski `cancelled` tarixda |
 | 2026-12-14 | 6-bosqich `main` ga (f859122), push. 7-bosqich qarorlari: TASK — yuborsa yetarli; QUIZ — o'tish foizi (standart 70%); qayta ko'rish sikli — video/matn/PDF/slaydlar; ikkiga bo'lindi. 7a (`phase-7a-learning`): `LessonProgress`, `services/progress.py` (recompute, video himoyasi, complete, material), 5 endpoint (`/enrollments`, `…/enrollment`, `…/progress`, `…/complete`, `…/material`), admin'da o'qish sahifasida progress. Jonli serverda tekshirildi: video 9999 → 15, yopiq dars 422, jonli dars havolasi orqada qolganga ham ochiq |
 | 2026-12-14 | 7a `main` ga (7957842), push. 7b (`phase-7b-assessment`): `LessonQuiz.pass_score` (70); `QuizSubmission`, `TaskSubmission`/`TaskAnswer`, `ExamAttempt`/`ExamAnswer`; `services/assessments.py`; 9 endpoint (check, submission, quizzes/…/access/attempts/attempt/result, attempts/…/answers, submit); admin: topshiriqni qabul qilish/qaytarish, test urinishlari, kichik test javoblari; `seed_demo` — davom etayotgan guruhda 1-bo'lim o'tilgan, topshiriq tekshirishga, bitta yiqilgan urinish. Jonli serverda: 10 savol, `isCorrect` yo'q, `ANSWER_LOCKED`, natija |
+| 2026-12-15 | 7b `main` ga (495ccce), push. 9-bosqich qarorlari: admin panel — alohida frontend, API `/api/admin/v1`; rollar dinamik; xodim faqat biriktirilgan guruhlarni ko'radi; kirish email kod + parol, sessiya 6 soat; xodimni admin kiritadi; 9a/9b/9c; qatnashuv 9a da. 9a (`phase-9a-admin-api`): `apps/staff` (Role, RolePermission, AuditLog, EmailCode; access/auth/audit servislari), `User.role` → `kind` + FK rol (eski admin → Super admin, mentor → Mentor), `learning.Attendance`, `apps/backoffice` — 31 endpoint (kirish, me, dashboard, jurnal, arizalar, guruhlar + progress matritsasi, talabalar, topshiriq tekshiruvi, jonli dars + qatnashuv); Unfold: rollar, jurnal, qatnashuv; seed_demo — mentor emaillari, qatnashuv. Jonli serverda: mentor email kod bilan kirdi, faqat 3 guruhini ko'rdi, arizalar/guruh sozlamasi 403 |
+| 2026-12-15 | Dizayn (admin panel artifact) bilan solishtirildi, foydalanuvchi qarorlari: mentor rol emas (guruhga biriktirish), rollar — adminga yordamchilar (hamma guruh), atamalar talaba/mentor, muhokama — guruh chati (9b), qolgan farqlarda oldingi qarorlar. 9a qayta: `access` (rol + mentorlik, bo'lim × amal bo'yicha kesish), bo'limlar dizayn bo'yicha (11 ta), boshlang'ich rollar (Kontent menejeri, Moderator, Moliyachi), `/students` → `/candidates`, "nomzod" → "talaba" (verbose migratsiyalar); qo'shildi: tablar sonlari, ariza `shortId`, guruh ko'rsatkichlari + ortda qolganlar + Excel, qatnashuv → "o'tkazildi", talabaga SMS / guruhni almashtirish / qo'shimcha urinish (`ExamGrant`), faollik (`last_activity_at`, `ActivityDay`), bosh sahifa (tushum, haftalik faollik, kurslar progressi, so'nggi testlar). 225 test, qamrov 97%. Jonli serverda tekshirildi |

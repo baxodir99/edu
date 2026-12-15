@@ -1,6 +1,6 @@
 """Qabul: guruhlar va arizalarni ko'rib chiqish.
 
-Ariza sahifasida admin nomzod ma'lumotini ko'radi va "Qaror" maydonida
+Ariza sahifasida admin talaba ma'lumotini ko'radi va "Qaror" maydonida
 tasdiqlaydi yoki sabab yozib rad etadi. Ro'yxatda bir nechtasini birdan
 tasdiqlash amali bor.
 """
@@ -60,7 +60,7 @@ class CourseGroupAdmin(ModelAdmin):
         ("Sanalar", {"fields": ("starts_on", "ends_on", "admission_opens_at", "admission_closes_at")}),
         ("O'rinlar", {"fields": ("capacity",),
                       "description": "O'rin qo'shilsa yoki qabul muddati uzaytirilsa, joy to'lgani uchun yopilgan "
-                                     "(ilgari tasdiqlangan) nomzodlarga \"joy ochildi\" SMS ketadi."}),
+                                     "(ilgari tasdiqlangan) talabalarga \"joy ochildi\" SMS ketadi."}),
     )
 
     def save_model(self, request, obj, form, change):
@@ -69,7 +69,7 @@ class CourseGroupAdmin(ModelAdmin):
         if old:
             sent = service.group_changed(obj, old["capacity"], old["admission_closes_at"])
             if sent:
-                self.message_user(request, f"\"Joy ochildi\" SMS yuborildi: {sent} nomzod.", messages.INFO)
+                self.message_user(request, f"\"Joy ochildi\" SMS yuborildi: {sent} talaba.", messages.INFO)
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("course").annotate(
@@ -120,7 +120,7 @@ class ApplicationReviewForm(forms.ModelForm):
                 raise forms.ValidationError("Guruhda bo'sh o'rin qolmadi.")
         elif decision == "reject":
             if not (data.get("reject_reason") or "").strip():
-                self.add_error("reject_reason", "Rad etish sababini yozing — u nomzodga ko'rsatiladi.")
+                self.add_error("reject_reason", "Rad etish sababini yozing — u talabaga ko'rsatiladi.")
             if app.status == ApplicationStatus.REJECTED:
                 raise forms.ValidationError("Ariza allaqachon rad etilgan.")
             if app.paid_at:
@@ -152,7 +152,7 @@ class ApplicationAdmin(ModelAdmin):
     readonly_fields = ("candidate_info", "group", "status", "certificate", "created_at",
                        "reviewed_by", "reviewed_at", "approved_at", "closed_reason", "paid_at")
     fieldsets = (
-        ("Nomzod", {"fields": ("candidate_info", "certificate")}),
+        ("Talaba", {"fields": ("candidate_info", "certificate")}),
         ("Ariza", {"fields": ("group", "status", "created_at", "reviewed_by", "reviewed_at", "approved_at",
                               "closed_reason", "paid_at")}),
         ("Qaror", {"fields": ("decision", "reject_reason")}),
@@ -177,7 +177,7 @@ class ApplicationAdmin(ModelAdmin):
     def paid(self, obj):
         return obj.paid_at is not None
 
-    @admin.display(description="nomzod")
+    @admin.display(description="talaba")
     def candidate_info(self, obj):
         user, citizen = obj.candidate, getattr(obj.candidate, "citizen", None)
         rows = [("F.I.Sh.", user.full_name), ("Telefon", user.phone), ("Email", user.email or "—")]
