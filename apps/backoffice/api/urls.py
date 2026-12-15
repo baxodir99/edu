@@ -1,7 +1,7 @@
 """`/api/admin/v1/...` — admin panel API (9a-bosqich). docs/API.md, "Admin API" bo'limi."""
 from django.urls import path
 
-from . import applications, auth, candidates, dashboard, groups, live, tasks
+from . import applications, auth, candidates, dashboard, discussions, groups, live, tasks
 
 urlpatterns = [
     path("auth/email/send", auth.EmailSendView.as_view()),
@@ -45,4 +45,14 @@ urlpatterns = [
     path("live-sessions/<str:pk>", live.SessionDetailView.as_view()),
     path("live-sessions/<str:pk>/held", live.HeldView.as_view()),
     path("live-sessions/<str:pk>/attendance", live.AttendanceView.as_view()),
+
+    path("discussions", discussions.DiscussionListView.as_view()),
+    path("discussions/reports", discussions.ReportListView.as_view()),
+    path("discussions/reports/<str:pk>/reject", discussions.ReportRejectView.as_view()),
+    path("discussions/messages/<str:pk>", discussions.MessageDeleteView.as_view()),
+    path("discussions/messages/<str:pk>/pin", discussions.PinView.as_view()),
+    path("discussions/messages/<str:pk>/hide", discussions.HideView.as_view()),
+    path("discussions/<str:pk>", discussions.DiscussionDetailView.as_view()),
+    path("discussions/<str:pk>/messages", discussions.DiscussionMessagesView.as_view()),
+    path("discussions/<str:pk>/close", discussions.CloseView.as_view()),
 ]

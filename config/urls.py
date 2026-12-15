@@ -11,6 +11,7 @@ api_v1 = [
     path("", include("apps.admissions.api.urls")),
     path("", include("apps.learning.api.urls")),
     path("", include("apps.payments.api.urls")),
+    path("", include("apps.discussions.api.urls")),
 ]
 
 urlpatterns = [

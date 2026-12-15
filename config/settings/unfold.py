@@ -123,6 +123,21 @@ NAVIGATION = [
                 "link": reverse_lazy("admin:admissions_application_changelist"),
             },
             {
+                "title": "Guruh chatlari",
+                "icon": "forum",
+                "link": reverse_lazy("admin:discussions_groupchat_changelist"),
+            },
+            {
+                "title": "Chat xabarlari",
+                "icon": "chat",
+                "link": reverse_lazy("admin:discussions_message_changelist"),
+            },
+            {
+                "title": "Shikoyatlar",
+                "icon": "flag",
+                "link": reverse_lazy("admin:discussions_messagereport_changelist"),
+            },
+            {
                 "title": "Invoice'lar",
                 "icon": "receipt_long",
                 "link": reverse_lazy("admin:payments_invoice_changelist"),
