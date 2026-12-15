@@ -182,7 +182,7 @@ class VideoInline(MaterialInline):
 
 class QuizInline(MaterialInline):
     model = LessonQuiz
-    fields = ("instructions", "show_answers", "retake", "questions_link")
+    fields = ("instructions", "pass_score", "show_answers", "retake", "questions_link")
     readonly_fields = ("questions_link",)
 
     @admin.display(description="savollar")
@@ -282,7 +282,7 @@ class QuizQuestionInline(SortableInline):
 
 @admin.register(LessonQuiz)
 class LessonQuizAdmin(ModelAdmin):
-    list_display = ("lesson", "show_answers", "retake")
+    list_display = ("lesson", "pass_score", "show_answers", "retake")
     search_fields = ("lesson__title",)
     inlines = [QuizQuestionInline]
 

@@ -58,6 +58,12 @@ class SeedDemoTests(TestCase):
         self.assertTrue(Application.objects.filter(group=running, closed_reason="full",
                                                    approved_at__isnull=False).exists())
 
+        # davom etayotgan guruhda: 1-bo'lim o'tilgan, topshiriq tekshirishga, bitta yiqilgan urinish
+        from apps.learning.models import ExamAttempt, QuizSubmission, TaskSubmission
+        self.assertEqual(TaskSubmission.objects.count(), 2)
+        self.assertTrue(QuizSubmission.objects.filter(passed=True).exists())
+        self.assertEqual(list(ExamAttempt.objects.values_list("passed", flat=True)), [False])
+
         body = APIClient().get("/api/v1/courses").json()
         self.assertEqual(len(body), 3)
         self.assertTrue(all(card["cover"] for card in body))

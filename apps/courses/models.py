@@ -360,12 +360,18 @@ class LessonVideo(Material):
 
 
 class LessonQuiz(Material):
-    """Dars ichidagi kichik test (MultiQuiz). Bali o'tishga ta'sir qilmaydi — topshirilsa bas."""
+    """Dars ichidagi kichik test (MultiQuiz). `pass_score` dan past bo'lsa nomzod qayta yechadi
+    (foydalanuvchi qarori, 2026-12-14 — spetsdagi "topshirsa bas" emas)."""
 
     lesson = models.OneToOneField(Lesson, verbose_name="dars", primary_key=True, on_delete=models.CASCADE, related_name="quiz")
     instructions = models.CharField("ko'rsatma", max_length=500, blank=True)
-    show_answers = models.BooleanField("topshirgach to'g'ri javoblarni ko'rsatish", default=True)
-    retake = models.BooleanField("qayta topshirish mumkin", default=False)
+    pass_score = models.PositiveIntegerField(
+        "o'tish bali (%)", default=70, validators=[MinValueValidator(1), MaxValueValidator(100)],
+        help_text="Shundan past bo'lsa nomzod qayta yechadi; keyingi dars o'tgandan keyin ochiladi.",
+    )
+    show_answers = models.BooleanField("o'tgach to'g'ri javoblarni ko'rsatish", default=True)
+    retake = models.BooleanField("o'tgandan keyin ham qayta yechish mumkin", default=False,
+                                 help_text="O'tolmagan nomzod har doim qayta yechadi.")
 
     class Meta:
         verbose_name = "kichik test"
@@ -435,7 +441,8 @@ class LessonAssignment(Material):
     )
     needs_review = models.BooleanField(
         "mentor qabul qilishi shart", default=False,
-        help_text="Belgilansa — mentor qabul qilmaguncha dars tugagan hisoblanmaydi.",
+        help_text="Mentor javobni ko'rib \"qabul qilindi\" yoki \"qaytarildi\" deydi. Zanjir kutmaydi: "
+                  "javob yuborilgach keyingi dars ochiladi (foydalanuvchi qarori, 2026-12-14).",
     )
     max_file_mb = models.PositiveIntegerField("qism fayllari chegarasi (MB)", default=500)
 

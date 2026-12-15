@@ -111,3 +111,122 @@ class LessonProgress(BaseModel):
 
     def __str__(self):
         return f"{self.lesson.module.order}-bo'lim · {self.lesson.title}"
+
+
+class QuizSubmission(BaseModel):
+    """Kichik test (QUIZ) javobi. Har topshirish — yangi qator (tarix). Dars bajarilgan =
+    kamida bittasi `passed`."""
+
+    enrollment = models.ForeignKey(Enrollment, verbose_name="o'qish", on_delete=models.CASCADE,
+                                   related_name="quiz_submissions")
+    lesson = models.ForeignKey("courses.Lesson", verbose_name="dars", on_delete=models.CASCADE, related_name="+")
+    answers = models.JSONField("javoblar", default=dict)
+    correct = models.PositiveIntegerField("to'g'ri")
+    total = models.PositiveIntegerField("jami")
+    score = models.PositiveIntegerField("ball (%)")
+    passed = models.BooleanField("o'tdi")
+    wrong_question_ids = models.JSONField("xato savollar", default=list)
+
+    class Meta:
+        verbose_name = "kichik test javobi"
+        verbose_name_plural = "kichik test javoblari"
+        ordering = ("-created_at",)
+
+
+class TaskStatus(models.TextChoices):
+    SUBMITTED = "submitted", "Yuborildi"
+    ACCEPTED = "accepted", "Qabul qilindi"
+    RETURNED = "returned", "Qaytarildi"
+
+
+class TaskSubmission(BaseModel):
+    """Topshiriq (TASK) javobi: har qismga daraja (+ izoh). Bitta dars — bitta qator;
+    mentor qaytarsa nomzod qayta yuboradi (qator yangilanadi). Zanjir mentorni kutmaydi."""
+
+    enrollment = models.ForeignKey(Enrollment, verbose_name="o'qish", on_delete=models.CASCADE,
+                                   related_name="task_submissions")
+    lesson = models.ForeignKey("courses.Lesson", verbose_name="dars", on_delete=models.CASCADE, related_name="+")
+    status = models.CharField("holati", max_length=10, choices=TaskStatus.choices, default=TaskStatus.SUBMITTED)
+    text = models.TextField("izoh / asoslash", blank=True)
+    submitted_at = models.DateTimeField("yuborilgan")
+    mentor_comment = models.TextField("mentor izohi", blank=True, help_text="Nomzodga ko'rsatiladi.")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="tekshirdi", on_delete=models.SET_NULL,
+                                    null=True, blank=True, related_name="+")
+    reviewed_at = models.DateTimeField("tekshirilgan", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "topshiriq javobi"
+        verbose_name_plural = "topshiriq javoblari"
+        ordering = ("-submitted_at",)
+        constraints = [models.UniqueConstraint(fields=["enrollment", "lesson"], name="one_task_submission")]
+
+    def __str__(self):
+        return f"{self.enrollment.user} — {self.lesson.title}"
+
+
+class TaskAnswer(models.Model):
+    submission = models.ForeignKey(TaskSubmission, verbose_name="javob", on_delete=models.CASCADE,
+                                   related_name="answers")
+    part = models.ForeignKey("courses.AssignmentPart", verbose_name="qism", on_delete=models.CASCADE, related_name="+")
+    level = models.CharField("daraja", max_length=10)
+    comment = models.TextField("izoh", blank=True)
+
+    class Meta:
+        verbose_name = "qism javobi"
+        verbose_name_plural = "qismlar javoblari"
+        constraints = [models.UniqueConstraint(fields=["submission", "part"], name="one_answer_per_part")]
+
+    def __str__(self):
+        return self.part.title
+
+
+class ExamAttempt(BaseModel):
+    """Bo'lim testi urinishi. Savollar bankdan tasodifiy tanlanib shu yerda saqlanadi.
+
+    `cycle` — qayta ko'rish sikli: siklda `exam.attempts` ta urinish; tugasa bo'lim
+    materiallari qayta ko'riladi va keyingi sikl boshlanadi (foydalanuvchi qarori).
+    Urinish topshirilganda sarflanadi, boshlanganda emas.
+    """
+
+    enrollment = models.ForeignKey(Enrollment, verbose_name="o'qish", on_delete=models.CASCADE,
+                                   related_name="exam_attempts")
+    exam = models.ForeignKey("courses.Exam", verbose_name="bo'lim testi", on_delete=models.CASCADE, related_name="+")
+    cycle = models.PositiveIntegerField("sikl", default=1)
+    question_ids = models.JSONField("savollar", default=list)
+    option_order = models.JSONField("variantlar tartibi", default=dict)
+    started_at = models.DateTimeField("boshlangan")
+    deadline = models.DateTimeField("muddat")
+    submitted_at = models.DateTimeField("topshirilgan", null=True, blank=True)
+    auto_submitted = models.BooleanField("vaqt tugab yopildi", default=False)
+    correct = models.PositiveIntegerField("to'g'ri", null=True, blank=True)
+    total = models.PositiveIntegerField("jami", null=True, blank=True)
+    score = models.PositiveIntegerField("ball (%)", null=True, blank=True)
+    passed = models.BooleanField("o'tdi", default=False)
+
+    class Meta:
+        verbose_name = "test urinishi"
+        verbose_name_plural = "test urinishlari"
+        ordering = ("-started_at",)
+        constraints = [
+            models.UniqueConstraint(fields=["enrollment", "exam"], condition=Q(submitted_at__isnull=True),
+                                    name="one_open_attempt"),
+        ]
+
+    def __str__(self):
+        return f"{self.enrollment.user} — {self.exam} ({self.cycle}-sikl)"
+
+
+class ExamAnswer(models.Model):
+    attempt = models.ForeignKey(ExamAttempt, verbose_name="urinish", on_delete=models.CASCADE, related_name="answers")
+    question = models.ForeignKey("courses.ExamQuestion", verbose_name="savol", on_delete=models.CASCADE,
+                                 related_name="+")
+    option = models.ForeignKey("courses.ExamOption", verbose_name="javob", on_delete=models.CASCADE, related_name="+")
+    answered_at = models.DateTimeField("javob vaqti", auto_now=True)
+
+    class Meta:
+        verbose_name = "test javobi"
+        verbose_name_plural = "test javoblari"
+        constraints = [models.UniqueConstraint(fields=["attempt", "question"], name="one_answer_per_question")]
+
+    def __str__(self):
+        return self.question.text[:60]

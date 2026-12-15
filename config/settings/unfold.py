@@ -117,6 +117,21 @@ NAVIGATION = [
                 "icon": "school",
                 "link": reverse_lazy("admin:learning_enrollment_changelist"),
             },
+            {
+                "title": "Topshiriq javoblari",
+                "icon": "rate_review",
+                "link": reverse_lazy("admin:learning_tasksubmission_changelist"),
+            },
+            {
+                "title": "Test urinishlari",
+                "icon": "fact_check",
+                "link": reverse_lazy("admin:learning_examattempt_changelist"),
+            },
+            {
+                "title": "Kichik test javoblari",
+                "icon": "quiz",
+                "link": reverse_lazy("admin:learning_quizsubmission_changelist"),
+            },
         ],
     },
 ]

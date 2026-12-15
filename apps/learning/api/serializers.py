@@ -31,9 +31,27 @@ def exam_state(state):
     return {
         "exam_id": state.exam.pk,
         "module_id": state.module_id,
-        "status": state.status,
+        "status": state.status,          # locked | available | review | passed | failed
         "attempts_used": state.attempts_used,
+        "attempts_allowed": state.exam.attempts,
+        "attempts_left": state.attempts_left,
+        "cycle": state.cycle,
         "best_score": state.best_score,
+        "in_progress": state.open_attempt is not None,
+    }
+
+
+def quiz_body(state, attempt_body=None):
+    """`newD` dagi `Quiz`. Savollar har urinishda bankdan tasodifiy — shuning uchun faqat joriy
+    urinishniki (urinish yo'q bo'lsa bo'sh)."""
+    exam = state.exam
+    return {
+        "id": exam.pk, "kind": "exam", "title": exam.title or exam.module.title,
+        "questions": attempt_body["questions"] if attempt_body else [],
+        "time_limit": exam.time_limit_min * 60, "pass_score": exam.pass_score,
+        "attempts_allowed": exam.attempts, "attempts_used": state.attempts_used,
+        "attempts_left": state.attempts_left, "cycle": state.cycle, "status": state.status,
+        "question_count": exam.question_count, "no_return": exam.no_return,
     }
 
 
@@ -129,3 +147,18 @@ class ProgressInput(serializers.Serializer):
                                                                   "uzunlik serverdan olinadi.")
     pages_viewed = serializers.IntegerField(min_value=1, required=False)
     slides_viewed = serializers.IntegerField(min_value=1, required=False)
+
+
+class AnswersInput(serializers.Serializer):
+    answers = serializers.DictField(help_text="{savolId: javob}: single — optionId, multi — [optionId], "
+                                              "match — {optionId: kalit}, short — matn.")
+
+
+class TaskInput(serializers.Serializer):
+    ratings = serializers.DictField(child=serializers.CharField(), help_text="{qismId: daraja}")
+    comments = serializers.DictField(child=serializers.CharField(allow_blank=True), required=False)
+    text = serializers.CharField(required=False, allow_blank=True, max_length=5000)
+
+
+class OptionInput(serializers.Serializer):
+    option_id = serializers.UUIDField()
