@@ -38,6 +38,7 @@ LOCAL_APPS = [
     "apps.authentication",
     "apps.staff",
     "apps.backoffice",
+    "apps.discussions",
     "apps.courses",
     "apps.admissions",
     "apps.learning",

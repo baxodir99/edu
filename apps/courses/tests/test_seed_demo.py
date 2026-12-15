@@ -69,6 +69,12 @@ class SeedDemoTests(TestCase):
         self.assertFalse(User.objects.filter(kind=Kind.STAFF, mentor_profile__isnull=False, email="").exists())
         self.assertEqual(list(Attendance.objects.values_list("attended", flat=True)), [True])
 
+        # davom etayotgan guruh chati: mahkamlangan e'lon, javob berilgan va javobsiz savol
+        from apps.discussions.models import Message
+        from apps.discussions.services.chat import unanswered
+        self.assertEqual(running.chat.messages.filter(pinned_at__isnull=False).count(), 1)
+        self.assertEqual(unanswered(Message.objects.all()).count(), 1)
+
         body = APIClient().get("/api/v1/courses").json()
         self.assertEqual(len(body), 3)
         self.assertTrue(all(card["cover"] for card in body))

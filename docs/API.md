@@ -626,7 +626,7 @@ Xatolar: `422 EXAM_LOCKED` / `REVIEW_REQUIRED` / `EXAM_PASSED` / `COURSE_ENDED`,
 
 ---
 
-## 9a-bosqich: admin panel API — kirish, rollar, arizalar, guruhlar, talabalar, topshiriqlar, Zoom darslar 🔄 (2026-12-15)
+## 9a-bosqich: admin panel API — kirish, rollar, arizalar, guruhlar, talabalar, topshiriqlar, Zoom darslar ✅ (2026-12-15)
 
 Admin panel — alohida frontend (frontchi yozmoqda; dizayn — "Ilm va Malaka — Admin panel"). Django admin
 (`/admin/`, Unfold) texnik zaxira bo'lib qoladi. Manzil: **`https://<server>/api/admin/v1`**. Qoidalar
@@ -661,9 +661,9 @@ Ruxsat — `bo'lim.amal`, amallar: `view`, `create`, `update`, `delete`. Bo'liml
 | `groups` | guruhlar (o'rin, sana, mentorlar) |
 | `live` | Zoom darslar ("O'tkazildi", havola, qatnashuv) |
 | `tasks` | topshiriqlarni tekshirish |
-| `discussions` | muhokamalar — guruh chati (keyingi bosqich) |
-| `courses`, `content` | kurslar; bo'limlar, darslar, testlar (9b) |
-| `payments`, `settings` | 9c |
+| `discussions` | muhokamalar — guruh chati (9b): ko'rish, mentor sifatida yozish (`create`), mahkamlash/yashirish/yopish/shikoyatni rad etish (`update`), o'chirish (`delete`) |
+| `courses`, `content` | kurslar; bo'limlar, darslar, testlar (9c) |
+| `payments`, `settings` | 9d |
 | `staff` | xodimlar, rollar, jurnal |
 
 Boshlang'ich rollar: **Super admin** (hammasi, o'zgarmaydi), **Kontent menejeri** (`courses.*`, `content.*`),
@@ -717,6 +717,8 @@ yuborish 60 soniyadan keyin (`429`, `retryAfter`). Parol: 15 daqiqada 5 ta noto'
   - `live {upcoming: [seans…] (7 kun), notMarked (vaqti o'tgan, "O'tkazildi" bosilmagan),
     withoutLink: [seans…] (7 kun ichida, havolasiz)}`;
   - `payments {monthTotal (so'm), monthCount, pending, needsAttention}`.
+  - `discussions {unanswered, openReports}` (9b) — ochiq chatlardagi javobsiz savollar va ko'rib chiqilmagan
+    shikoyatlar.
 - `GET /audit?actorId=&action=&targetType=&targetId=` (`staff.view`) — `{actor, action, summary, targetType, targetId, meta, ip, createdAt}`.
 
 ### Arizalar (`applications`)
@@ -813,6 +815,69 @@ heldAt, heldBy}`. Qatnashuv talabaning zanjirini to'smaydi (8-bosqich shu yerda)
 
 ---
 
+## 9b-bosqich: muhokama — guruh chati 🔄 (2026-12-15)
+
+Foydalanuvchi qarori: **bitta guruhga bitta chat** (dars turi emas). Guruh talabalari va mentorlari yozadi.
+Guruh darslari tugab sertifikat berilgach chat **yopiladi** — o'qish mumkin, yozib bo'lmaydi (hozircha admin
+qo'lda yopadi; 10-bosqichda sertifikat berilganda avtomatik).
+
+Qoidalar:
+- xabar 1–2000 belgi (bosh-oxiridagi bo'shliqlar olib tashlanadi); javob — `replyToId` (bir daraja, iqtibos);
+- talabaga: daqiqasiga 10, kuniga 200 xabar → `429 TOO_MANY_REQUESTS` (`details.retryAfter`); xodimga cheklov yo'q;
+- xodim xabari `mentor: true` — "Mentor" belgisi bilan ko'rsatiladi;
+- yashirilgan xabar talabalarga ko'rinmaydi (xodimlarga ko'rinadi), o'chirilgan — hech kimga; ularning
+  iqtibosida `replyTo.text: null`;
+- yopilgan chatga yozish/o'chirish → `422 CHAT_CLOSED`.
+
+### Talaba — `/api/v1` (vaqt — epoch ms)
+
+| So'rov | Javob |
+|---|---|
+| `GET /groups/{groupId}/chat` | `{groupId, title, closed, canWrite, pinned: [xabar…], total}` |
+| `GET /groups/{groupId}/chat/messages?before=&after=&limit=50` | `{items: [xabar…] (eskidan yangiga), hasMore}` |
+| `POST /groups/{groupId}/chat/messages` `{text, replyToId?}` | `201` xabar |
+| `DELETE /chat/messages/{id}` | `204` — faqat o'ziniki (`403 FORBIDDEN`) |
+| `POST /chat/messages/{id}/report` `{reason: spam\|offtopic\|abuse\|other, comment?}` | `201`; o'ziniki → `422 NOT_ALLOWED`, ikkinchi marta → `422 ALREADY_REPORTED` |
+
+Guruhda o'qimasa (yoki boshqa guruh xabari) → `404 NOT_FOUND`.
+
+Varaqlash: birinchi so'rov — oxirgi `limit` ta; yuqoriga — `before=<eng eski id>`; yangilarini so'rash —
+`after=<eng yangi id>` (`hasMore: true` bo'lsa yana so'raladi). Noto'g'ri kursor → `400`.
+
+Xabar:
+```json
+{"id": "uuid", "author": "ALIYEV ALI", "authorId": "uuid", "mentor": false, "mine": true,
+ "text": "Savol...", "createdAt": 1765800000000, "pinned": false,
+ "replyTo": {"id": "uuid", "author": "MENTOR", "mentor": true, "text": "iqtibos (140 belgi) yoki null"}}
+```
+
+### Admin — `/api/admin/v1` (`discussions`)
+
+Ruxsat: rolda `discussions` — hamma guruh; guruh mentori — o'z guruhlari (ko'rish, yozish, mahkamlash,
+yashirish, yopish, shikoyatni rad etish). O'chirish (`discussions.delete`) — faqat rol bilan.
+
+| So'rov | Izoh |
+|---|---|
+| `GET /discussions?courseId=&q=&state=open\|closed&page=&limit=` | guruh chatlari, oxirgi xabari yangisi birinchi |
+| `GET /discussions/{groupId}` | chat + `pinned: [xabar…]` |
+| `GET /discussions/{groupId}/messages?filter=all\|unanswered\|reported\|hidden&before=&after=&limit=` | `{items, hasMore}`, yashirilganlar ham |
+| `POST /discussions/{groupId}/messages` `{text, replyToId?}` | mentor sifatida yozish/javob (`create`) |
+| `POST` / `DELETE /discussions/{groupId}/close` | yopish / qayta ochish (`update`) |
+| `POST` / `DELETE /discussions/messages/{id}/pin` | mahkamlash / olish |
+| `POST` / `DELETE /discussions/messages/{id}/hide` | yashirish (ochiq shikoyatlar "qabul qilindi") / qayta ko'rsatish |
+| `DELETE /discussions/messages/{id}` | o'chirish (`delete`; ochiq shikoyatlar "qabul qilindi"), `204` |
+| `GET /discussions/reports?status=open\|accepted\|rejected\|all&groupId=` | shikoyatlar (standart — ochiq) |
+| `POST /discussions/reports/{id}/reject` | rad etish (xabar qoladi); ko'rib chiqilgan → `422 NOT_ALLOWED` |
+
+Chat: `{group, course, startsOn, endsOn, closed, closedAt, closedBy, messages, unanswered, openReports,
+lastMessageAt}`. **Javobsiz** — talabaning asosiy xabari (javob emas, yashirilmagan), unga xodim hali
+javob yozmagan. Xabar (admin): talaba shakli (vaqt ISO) + `hidden, hiddenBy, authorPhone, answered
+(talaba savoliga xodim javob berganmi; xodim xabari va javoblarda null), reports: [ochiq shikoyatlar]`.
+Shikoyat: `{id, reporter, reason, comment, status, createdAt, resolvedBy, resolvedAt, group, message
+{…, hidden, deleted}}`. Har amal jurnalga (`discussion.*`).
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -820,7 +885,6 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 9b. Muhokama | guruh chati: bitta guruhga bitta; mentor javobi, mahkamlash, yashirish, shikoyat; guruh tugab sertifikat berilgach yozib bo'lmaydi |
 | 9c. Admin API: kontent | kurslar, bo'limlar, darslar va materiallar, kichik test, topshiriq, test banki (Excel import), modul nazorati statistikasi, fayl yuklash |
 | 9d. Admin API: qolgani | foydalanuvchilar (xodim + talaba, bloklash, eksport), xodimlar va rollar (matritsa), to'lovlar, sozlamalar; talabalarni Excel'dan yuklash (Django admin) |
 | 10. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |

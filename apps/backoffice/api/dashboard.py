@@ -12,6 +12,8 @@ from rest_framework.response import Response
 
 from apps.admissions.models import Application, ApplicationStatus, CourseGroup
 from apps.courses.models import Course, Lesson
+from apps.discussions.models import Message, MessageReport, ReportStatus
+from apps.discussions.services import chat as chat_service
 from apps.learning.models import (
     ActivityDay, Enrollment, EnrollmentStatus, ExamAttempt, LessonProgress, LiveSession, TaskStatus, TaskSubmission,
 )
@@ -87,7 +89,7 @@ class DashboardView(StaffView):
         month_start = timezone.make_aware(datetime(today.year, today.month, 1))
         can = lambda resource: access.has_perm(user, resource, "view")   # noqa: E731
         body = {"applications": None, "groups": None, "candidates": None, "courses": None, "activity": None,
-                "exams": None, "tasks": None, "live": None, "payments": None}
+                "exams": None, "tasks": None, "live": None, "discussions": None, "payments": None}
 
         if can("applications"):
             body["applications"] = {
@@ -124,6 +126,13 @@ class DashboardView(StaffView):
             soon = Q(join_url="") & Q(starts_at__gte=now) & Q(starts_at__lte=now + timedelta(days=7))
             body["live"] = {"upcoming": [session_body(s) for s in week], "not_marked": stale.count(),
                             "without_link": [session_body(s) for s in sessions.filter(soon).order_by("starts_at")[:10]]}
+        if can("discussions"):
+            groups = _scope(CourseGroup.objects.all(), user, "pk", "discussions").values("pk")
+            messages = Message.objects.filter(chat__group__in=groups, deleted_at__isnull=True)
+            body["discussions"] = {
+                "unanswered": chat_service.unanswered(messages.filter(chat__closed_at__isnull=True)).count(),
+                "open_reports": MessageReport.objects.filter(message__in=messages, status=ReportStatus.OPEN).count(),
+            }
         if can("payments"):
             paid = Invoice.objects.filter(status=InvoiceStatus.PAID, paid_at__gte=month_start)
             body["payments"] = {
