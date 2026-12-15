@@ -2,8 +2,20 @@ from django.contrib import admin, messages
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
 
-from .models import Enrollment, LessonProgress, LiveSession
+from .models import Attendance, Enrollment, LessonProgress, LiveSession
 from .services import live
+
+
+class AttendanceInline(TabularInline):
+    """Qatnashuv — odatda admin panel (API) orqali mentor belgilaydi; bu yerda ko'rish/tuzatish."""
+
+    model = Attendance
+    extra = 0
+    fields = ("enrollment", "attended", "minutes", "marked_by")
+    readonly_fields = ("enrollment", "marked_by")
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 class LessonProgressInline(TabularInline):
@@ -51,6 +63,7 @@ class LiveSessionAdmin(ModelAdmin):
     readonly_fields = ("group", "lesson", "held_at", "held_by")
     actions = ["mark_held", "unmark_held"]
     actions_detail = ["mark_held_detail"]
+    inlines = [AttendanceInline]
 
     def has_add_permission(self, request):
         return False
@@ -99,7 +112,9 @@ class LiveSessionAdmin(ModelAdmin):
 from django import forms  # noqa: E402
 from unfold.widgets import UnfoldAdminSelectWidget  # noqa: E402
 
-from .models import ExamAnswer, ExamAttempt, QuizSubmission, TaskAnswer, TaskStatus, TaskSubmission  # noqa: E402
+from .models import (  # noqa: E402
+    ExamAnswer, ExamAttempt, ExamGrant, QuizSubmission, TaskAnswer, TaskStatus, TaskSubmission,
+)
 from .services import assessments  # noqa: E402
 
 REVIEW_CHOICES = [("", "— o'zgartirmaslik —"), ("accept", "Qabul qilish"), ("return", "Qaytarish (izoh bilan)")]
@@ -116,7 +131,7 @@ class TaskReviewForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         if data.get("decision") == "return" and not (data.get("mentor_comment") or "").strip():
-            self.add_error("mentor_comment", "Qaytarishda izoh yozing — nomzod nimani tuzatishini bilsin.")
+            self.add_error("mentor_comment", "Qaytarishda izoh yozing — talaba nimani tuzatishini bilsin.")
         return data
 
 
@@ -159,7 +174,7 @@ class TaskSubmissionAdmin(ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-    @admin.display(description="nomzod", ordering="enrollment__user__full_name")
+    @admin.display(description="talaba", ordering="enrollment__user__full_name")
     def candidate(self, obj):
         return obj.enrollment.user.full_name
 
@@ -201,7 +216,7 @@ class QuizSubmissionAdmin(ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
-    @admin.display(description="nomzod", ordering="enrollment__user__full_name")
+    @admin.display(description="talaba", ordering="enrollment__user__full_name")
     def candidate(self, obj):
         return obj.enrollment.user.full_name
 
@@ -239,6 +254,27 @@ class ExamAttemptAdmin(ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
-    @admin.display(description="nomzod", ordering="enrollment__user__full_name")
+    @admin.display(description="talaba", ordering="enrollment__user__full_name")
+    def candidate(self, obj):
+        return obj.enrollment.user.full_name
+
+
+@admin.register(ExamGrant)
+class ExamGrantAdmin(ModelAdmin):
+    """Admin panel API'sidan beriladi (`/candidates/{id}/extra-attempt`); bu yerda — ko'rish va o'chirish."""
+    list_display = ("candidate", "exam", "cycle", "extra", "reason", "granted_by", "created_at")
+    list_filter = ("enrollment__group",)
+    search_fields = ("enrollment__user__full_name", "enrollment__user__phone")
+    list_select_related = ("enrollment__user", "exam__module", "granted_by")
+    readonly_fields = ("enrollment", "exam", "cycle", "extra", "reason", "granted_by", "created_at")
+    fields = readonly_fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="talaba", ordering="enrollment__user__full_name")
     def candidate(self, obj):
         return obj.enrollment.user.full_name

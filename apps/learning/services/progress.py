@@ -8,12 +8,13 @@ Qoidalar (foydalanuvchi qarorlari, 2026-12-14):
 - keyingi bo'lim — oldingi bo'limning hamma darsi bajarilib, bo'lim testi o'tilgach;
 - jonli dars (ZOOM) — guruhda mentor/admin "O'tkazildi" bosgach hamma uchun bajarilgan;
 - bir marta ochilgan dars qayta yopilmaydi (`opened_at`), bajarilgani bajarilgan bo'lib qoladi
-  (`completed_at`) — kurs o'rtasida o'zgartirilsa ham nomzod orqaga tushmaydi.
+  (`completed_at`) — kurs o'rtasida o'zgartirilsa ham talaba orqaga tushmaydi.
 
 - kichik test (QUIZ) — o'tish balidan yuqori natija; topshiriq (TASK) — javob yuborilgan (mentorni kutmaydi);
-- bo'lim testi: siklda `exam.attempts` ta urinish; tugasa bo'lim videolari/matn/PDF/slaydlari nollanadi
-  (`assessments.reset_module`), qayta ko'rilgach yangi sikl. Guruh tugagach (`ends_on`) qayta ochilmaydi —
-  o'tilmagan test `failed`, o'qish `suspended` ("o'tolmadingiz").
+- bo'lim testi: siklda `exam.attempts` ta urinish (+ admin bergan qo'shimcha, `ExamGrant`); tugasa bo'lim
+  videolari/matn/PDF/slaydlari nollanadi (`assessments.reset_module`), qayta ko'rilgach yangi sikl. Guruh
+  tugagach (`ends_on`) qayta ochilmaydi — o'tilmagan test `failed`, o'qish `suspended` ("o'tolmadingiz"),
+  agar admin qo'shimcha urinish bermagan bo'lsa.
 """
 import math
 from dataclasses import dataclass, field
@@ -28,8 +29,10 @@ from apps.common.utils import is_uuid
 from apps.courses.models import Lesson, LessonType, Module
 
 from ..models import (
-    Enrollment, EnrollmentStatus, ExamAttempt, LessonProgress, LiveSession, QuizSubmission, TaskSubmission,
+    Enrollment, EnrollmentStatus, ExamAttempt, ExamGrant, LessonProgress, LiveSession, QuizSubmission,
+    TaskSubmission,
 )
+from . import activity
 
 LOCKED, CURRENT, COMPLETED = "locked", "current", "completed"
 TIME_TOLERANCE = 2          # soniya: video so'rovlari orasidagi chidamlilik (spets 5.4)
@@ -46,13 +49,14 @@ def _unprocessable(code, message):
 
 
 def find_enrollment(user, course_id):
-    """Nomzodning shu kursdagi oxirgi o'qishi."""
+    """Talabaning shu kursdagi oxirgi o'qishi."""
     enrollment = None
     if is_uuid(course_id):
         enrollment = (Enrollment.objects.filter(user=user, course_id=course_id)
                       .select_related("course", "group").order_by("-created_at").first())
     if enrollment is None:
         raise ApiError("not_enrolled", "Siz bu kursda o'qimaysiz.", status_code=status.HTTP_404_NOT_FOUND)
+    activity.touch(enrollment.pk)
     return enrollment
 
 
@@ -81,7 +85,7 @@ def _material(lesson, name):
 def is_done(enrollment, lesson, progress, ctx):
     """Dars sharti bajarilganmi (spets 5.3 jadvali, foydalanuvchi qarorlari bilan).
 
-    Material kiritilmagan bo'lsa dars to'smaydi — kontent xatosi nomzodlarni to'xtatmasin.
+    Material kiritilmagan bo'lsa dars to'smaydi — kontent xatosi talabalarni to'xtatmasin.
     """
     kind = lesson.type
     if kind == LessonType.TEXT:
@@ -113,6 +117,7 @@ class ExamState:
     status: str = LOCKED            # locked | available | review | passed | failed
     cycle: int = 1                  # keyingi/joriy urinish sikli
     attempts_used: int = 0          # shu siklda topshirilgan
+    extra: int = 0                  # shu siklda admin bergan qo'shimcha urinishlar
     best_score: int | None = None
     open_attempt: object = None
 
@@ -121,36 +126,45 @@ class ExamState:
         return self.status == PASSED
 
     @property
+    def attempts_allowed(self):
+        return self.exam.attempts + self.extra
+
+    @property
     def attempts_left(self):
-        return max(self.exam.attempts - self.attempts_used, 0)
+        return max(self.attempts_allowed - self.attempts_used, 0)
 
 
-def exam_state(exam, attempts, module_ready, ended):
-    """Bo'lim testi holati urinishlar tarixidan.
+def exam_state(exam, attempts, module_ready, ended, grants=None):
+    """Bo'lim testi holati urinishlar tarixidan. `grants` — {sikl: qo'shimcha urinishlar soni}.
 
     - o'tgan urinish bor → passed;
-    - guruh tugagan → failed (qayta ochilmaydi);
+    - guruh tugagan → failed (qayta ochilmaydi), qo'shimcha urinish qolgan bo'lsa — available;
     - siklda urinishlar tugagan: bo'lim qayta ko'rilmagan → review, ko'rilgan → yangi sikl (available);
+    - asosiy urinishlar tugab, qo'shimchasi qolgan → available (bo'lim darslari avval bajarilgan);
     - bo'lim darslari tugamagan → locked.
     """
+    grants = grants or {}
     state = ExamState(exam=exam, module_id=exam.module_id)
     done = [a for a in attempts if a.submitted_at]
     state.open_attempt = next((a for a in attempts if a.submitted_at is None), None)
     state.best_score = max((a.score for a in done), default=None)
     cycle = max((a.cycle for a in attempts), default=1)
     used = sum(1 for a in done if a.cycle == cycle)
-    spent = used >= exam.attempts and state.open_attempt is None
-    state.cycle, state.attempts_used = cycle, used
+    state.cycle, state.attempts_used, state.extra = cycle, used, grants.get(cycle, 0)
+    spent = used >= state.attempts_allowed and state.open_attempt is None
     if any(a.passed for a in done):
         state.status = PASSED
-    elif ended:
-        state.status = FAILED
+    elif ended:                     # ochiq urinish ham faqat qo'shimcha urinish bilan davom etadi
+        state.status = AVAILABLE if state.extra and not spent else FAILED
     elif state.open_attempt:
+        state.status = AVAILABLE
+    elif not module_ready and state.extra and used >= exam.attempts and not spent:
         state.status = AVAILABLE
     elif not module_ready:
         state.status = REVIEW if spent else LOCKED
     elif spent:                     # qayta ko'rildi — yangi sikl
         state.status, state.cycle, state.attempts_used = AVAILABLE, cycle + 1, 0
+        state.extra = grants.get(cycle + 1, 0)
     else:
         state.status = AVAILABLE
     return state
@@ -161,7 +175,7 @@ def _exam_state(snap, module, module_ready):
     exam = getattr(module, "exam", None) if module.active_questions else None
     if exam is None:
         return None
-    return exam_state(exam, snap.attempts.get(exam.pk, []), module_ready, snap.ended)
+    return exam_state(exam, snap.attempts.get(exam.pk, []), module_ready, snap.ended, snap.grants.get(exam.pk))
 
 
 @dataclass
@@ -184,6 +198,7 @@ class Snapshot:
     quiz_passed: set = field(default_factory=set)
     task_sent: set = field(default_factory=set)
     attempts: dict = field(default_factory=dict)
+    grants: dict = field(default_factory=dict)          # {exam_id: {sikl: qo'shimcha}}
 
     def exam(self, exam_id):
         for state in self.exams:
@@ -220,8 +235,11 @@ def ended(enrollment):
     return group is not None and timezone.localdate() > group.ends_on
 
 
-def recompute(enrollment):
-    """Darslar va bo'lim testlari holatini hisoblaydi; yangi ochilgan/bajarilganlarni yozadi."""
+def recompute(enrollment, modules=None):
+    """Darslar va bo'lim testlari holatini hisoblaydi; yangi ochilgan/bajarilganlarni yozadi.
+
+    `modules` — `course_modules()` natijasi: guruhdagi ko'p talabani hisoblashda (admin API) bir marta
+    olinib, hammasiga beriladi."""
     from . import assessments
 
     assessments.close_overdue(enrollment)       # vaqti tugagan urinishlar (Celery yo'q — o'qishda yopiladi)
@@ -235,10 +253,13 @@ def recompute(enrollment):
     snap.task_sent = set(TaskSubmission.objects.filter(enrollment=enrollment).values_list("lesson_id", flat=True))
     for attempt in ExamAttempt.objects.filter(enrollment=enrollment).order_by("started_at"):
         snap.attempts.setdefault(attempt.exam_id, []).append(attempt)
+    for grant in ExamGrant.objects.filter(enrollment=enrollment).only("exam_id", "cycle", "extra"):
+        cycles = snap.grants.setdefault(grant.exam_id, {})
+        cycles[grant.cycle] = cycles.get(grant.cycle, 0) + grant.extra
     saved = {p.lesson_id: p for p in enrollment.progress.all()}
     dirty = []
     module_open = snap.started
-    for module in course_modules(enrollment.course_id):
+    for module in course_modules(enrollment.course_id) if modules is None else modules:
         previous_done, module_done = True, True
         for lesson in module.lessons.all():
             progress = saved.get(lesson.pk) or LessonProgress(enrollment=enrollment, lesson=lesson)
@@ -306,7 +327,7 @@ def _open_row(snap, lesson_id):
 
 
 def _locked_progress(enrollment, lesson):
-    """Progress qatorini qulflab oladi (bir nomzodning parallel so'rovlari navbatda)."""
+    """Progress qatorini qulflab oladi (bir talabaning parallel so'rovlari navbatda)."""
     try:
         with transaction.atomic():
             LessonProgress.objects.get_or_create(enrollment=enrollment, lesson=lesson)
@@ -376,7 +397,7 @@ def complete(enrollment, lesson_id):
 
 def material_row(enrollment, lesson_id):
     """Material ochiladimi. Jonli dars guruhda hammaga ochiq (progressdan qat'i nazar) —
-    Zoom vaqtida orqada qolgan nomzod ham kiradi (foydalanuvchi qarori)."""
+    Zoom vaqtida orqada qolgan talaba ham kiradi (foydalanuvchi qarori)."""
     snap = recompute(enrollment)
     row = snap.row(lesson_id)
     if row.lesson.type == LessonType.ZOOM and enrollment.group_id:

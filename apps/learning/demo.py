@@ -1,5 +1,5 @@
-"""`seed_demo` uchun: davom etayotgan guruhdagi nomzod 1-bo'limni o'tgan holat —
-admin'da topshiriqni tekshirish va test urinishlarini ko'rish uchun.
+"""`seed_demo` uchun: davom etayotgan guruhdagi talaba 1-bo'limni o'tgan holat —
+admin'da topshiriqni tekshirish, qatnashuv va test urinishlarini ko'rish uchun.
 
 Hammasi servislar orqali (zanjir qoidalari buzilmaydi).
 """
@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.courses.models import LessonType
 
-from .models import Enrollment, LessonProgress
+from .models import Attendance, Enrollment, LessonProgress
 from .services import assessments, progress
 
 
@@ -46,11 +46,15 @@ def _finish(enrollment, row):
 
 
 def seed():
-    """Davom etayotgan guruhdagi to'lagan nomzod: 1-bo'lim darslari va bitta yiqilgan urinish."""
+    """Davom etayotgan guruhdagi to'lagan talaba: 1-bo'lim darslari va bitta yiqilgan urinish."""
     enrollment = (Enrollment.objects.filter(group__title__contains="davom etmoqda")
                   .select_related("course", "group").first())
     if enrollment is None:
         return None
+    # o'tkazilgan jonli darsda qatnashgan (mentor belgilagan)
+    for session in enrollment.group.live_sessions.filter(held_at__isnull=False):
+        Attendance.objects.update_or_create(session=session, enrollment=enrollment,
+                                            defaults={"attended": True, "minutes": 88, "marked_by": session.held_by})
     first_module = None
     while True:
         snap = progress.recompute(enrollment)

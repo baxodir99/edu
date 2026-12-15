@@ -25,6 +25,21 @@ NAVIGATION = [
                 "icon": "sms",
                 "link": reverse_lazy("admin:authentication_phonecode_changelist"),
             },
+            {
+                "title": "Rollar va ruxsatlar",
+                "icon": "admin_panel_settings",
+                "link": reverse_lazy("admin:staff_role_changelist"),
+            },
+            {
+                "title": "Amallar jurnali",
+                "icon": "history",
+                "link": reverse_lazy("admin:staff_auditlog_changelist"),
+            },
+            {
+                "title": "Email kodlar",
+                "icon": "mail_lock",
+                "link": reverse_lazy("admin:staff_emailcode_changelist"),
+            },
         ],
     },
     {
@@ -126,6 +141,11 @@ NAVIGATION = [
                 "title": "Test urinishlari",
                 "icon": "fact_check",
                 "link": reverse_lazy("admin:learning_examattempt_changelist"),
+            },
+            {
+                "title": "Qo'shimcha urinishlar",
+                "icon": "add_task",
+                "link": reverse_lazy("admin:learning_examgrant_changelist"),
             },
             {
                 "title": "Kichik test javoblari",

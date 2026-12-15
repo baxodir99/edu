@@ -1,9 +1,9 @@
-"""`seed_demo` uchun: guruhlar, to'qima nomzodlar, turli holatdagi arizalar."""
+"""`seed_demo` uchun: guruhlar, to'qima talabalar, turli holatdagi arizalar."""
 from datetime import timedelta
 
 from django.utils import timezone
 
-from apps.accounts.models import CitizenProfile, Role, User
+from apps.accounts.models import CitizenProfile, Kind, User
 from apps.courses.models import CourseAccess
 from apps.learning.models import Enrollment
 
@@ -28,14 +28,14 @@ def clear():
     Application.objects.all().delete()
     Enrollment.objects.all().delete()
     CourseGroup.objects.all().delete()
-    User.objects.filter(phone__startswith=CANDIDATE_PREFIX, role=Role.CANDIDATE).delete()
+    User.objects.filter(phone__startswith=CANDIDATE_PREFIX, kind=Kind.CANDIDATE).delete()
 
 
 def _candidate(index, names):
     last, first, middle = names
     user = User.objects.create_user(
-        phone=f"{CANDIDATE_PREFIX}{index}", password=CANDIDATE_PASSWORD, role=Role.CANDIDATE,
-        full_name=f"{last} {first} {middle}", email=f"nomzod{index}@example.uz",
+        phone=f"{CANDIDATE_PREFIX}{index}", password=CANDIDATE_PASSWORD, kind=Kind.CANDIDATE,
+        full_name=f"{last} {first} {middle}", email=f"talaba{index}@example.uz",
     )
     CitizenProfile.objects.create(user=user, pinfl=f"3010199000{index:04d}", passport_series="AA",
                                   passport_number=f"{1000000 + index}", last_name=last, first_name=first,
@@ -44,7 +44,7 @@ def _candidate(index, names):
 
 
 def seed(courses, admin=None):
-    """courses — seed_demo yaratgan kurslar. Qaytaradi: (guruhlar, nomzodlar)."""
+    """courses — seed_demo yaratgan kurslar. Qaytaradi: (guruhlar, talabalar)."""
     now = timezone.now()
     today = now.date()
     paid = [c for c in courses if c.access == CourseAccess.GROUP]

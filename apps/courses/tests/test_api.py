@@ -275,4 +275,4 @@ class AdminTests(TestCase):
     def test_mentor_akkaunti_faqat_mentor_rolidan(self):
         from apps.courses.models import Mentor
         field = Mentor._meta.get_field("user")
-        self.assertEqual(field.get_limit_choices_to(), {"role": "mentor"})
+        self.assertEqual(field.get_limit_choices_to(), {"kind": "staff"})

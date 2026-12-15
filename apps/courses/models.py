@@ -55,7 +55,7 @@ class Mentor(BaseModel):
         null=True,
         blank=True,
         related_name="mentor_profile",
-        limit_choices_to={"role": "mentor"},
+        limit_choices_to={"kind": "staff"},
         help_text="Mentor platformada ishlasa (muhokama, uy vazifasi) — uning akkaunti.",
     )
     name = models.CharField("F.I.Sh.", max_length=255)
@@ -360,18 +360,18 @@ class LessonVideo(Material):
 
 
 class LessonQuiz(Material):
-    """Dars ichidagi kichik test (MultiQuiz). `pass_score` dan past bo'lsa nomzod qayta yechadi
+    """Dars ichidagi kichik test (MultiQuiz). `pass_score` dan past bo'lsa talaba qayta yechadi
     (foydalanuvchi qarori, 2026-12-14 — spetsdagi "topshirsa bas" emas)."""
 
     lesson = models.OneToOneField(Lesson, verbose_name="dars", primary_key=True, on_delete=models.CASCADE, related_name="quiz")
     instructions = models.CharField("ko'rsatma", max_length=500, blank=True)
     pass_score = models.PositiveIntegerField(
         "o'tish bali (%)", default=70, validators=[MinValueValidator(1), MaxValueValidator(100)],
-        help_text="Shundan past bo'lsa nomzod qayta yechadi; keyingi dars o'tgandan keyin ochiladi.",
+        help_text="Shundan past bo'lsa talaba qayta yechadi; keyingi dars o'tgandan keyin ochiladi.",
     )
     show_answers = models.BooleanField("o'tgach to'g'ri javoblarni ko'rsatish", default=True)
     retake = models.BooleanField("o'tgandan keyin ham qayta yechish mumkin", default=False,
-                                 help_text="O'tolmagan nomzod har doim qayta yechadi.")
+                                 help_text="O'tolmagan talaba har doim qayta yechadi.")
 
     class Meta:
         verbose_name = "kichik test"
@@ -432,7 +432,7 @@ def level_list(value):
 
 
 class LessonAssignment(Material):
-    """Topshiriq: qismlar (namuna yozuv/rasm/fayl) — nomzod har qismga daraja va izoh yuboradi."""
+    """Topshiriq: qismlar (namuna yozuv/rasm/fayl) — talaba har qismga daraja va izoh yuboradi."""
 
     lesson = models.OneToOneField(Lesson, verbose_name="dars", primary_key=True, on_delete=models.CASCADE, related_name="assignment")
     instructions = models.TextField("topshiriq sharti", blank=True)
@@ -467,7 +467,7 @@ class AssignmentPart(Ordered):
     instruction = models.TextField("ko'rsatma", blank=True)
     expert_level = models.CharField(
         "ekspert bahosi", max_length=10, blank=True,
-        help_text="Nomzod javob yubormaguncha hech qachon ko'rsatilmaydi.",
+        help_text="Talaba javob yubormaguncha hech qachon ko'rsatilmaydi.",
     )
 
     class Meta(Ordered.Meta):
@@ -521,7 +521,7 @@ class PartMedia(Ordered):
 
 
 class Exam(BaseModel):
-    """Bo'lim nazorati (modul testi). Nomzod ilovasida `quiz` deb ataladi (`examId` = quizId)."""
+    """Bo'lim nazorati (modul testi). Talaba ilovasida `quiz` deb ataladi (`examId` = quizId)."""
 
     module = models.OneToOneField(Module, verbose_name="bo'lim", on_delete=models.CASCADE, related_name="exam")
     title = models.CharField("nomi", max_length=255, blank=True, help_text="Bo'sh bo'lsa bo'lim nomi.")
@@ -586,7 +586,7 @@ class Review(BaseModel):
     course = models.ForeignKey(Course, verbose_name="kurs", on_delete=models.CASCADE, related_name="reviews")
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        verbose_name="nomzod",
+        verbose_name="talaba",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

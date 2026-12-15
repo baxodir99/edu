@@ -28,7 +28,7 @@ class CourseGroup(BaseModel):
     is_published = models.BooleanField("saytda ko'rinadi", default=False)
     mentors = models.ManyToManyField(
         settings.AUTH_USER_MODEL, verbose_name="mentorlar", blank=True, related_name="mentored_groups",
-        limit_choices_to={"role": "mentor"},
+        limit_choices_to={"kind": "staff"},
         help_text="Jonli darsni o'tkazadi, qatnashuv va topshiriqlarni tekshiradi. Bir nechta bo'lishi mumkin.",
     )
 
@@ -47,7 +47,7 @@ class CourseGroup(BaseModel):
         if self.admission_opens_at and self.admission_closes_at and self.admission_closes_at <= self.admission_opens_at:
             errors["admission_closes_at"] = "Qabul tugashi boshlanishidan keyin bo'lsin."
         if self.course_id and self.course.access != CourseAccess.GROUP:
-            errors["course"] = "Guruh faqat pullik (guruh) kursga ochiladi. Tekin kursga nomzod o'zi yoziladi."
+            errors["course"] = "Guruh faqat pullik (guruh) kursga ochiladi. Tekin kursga talaba o'zi yoziladi."
         if errors:
             raise ValidationError(errors)
 
@@ -84,12 +84,12 @@ REOPENABLE = (CloseReason.FULL, CloseReason.CLOSED, CloseReason.EXPIRED)
 
 class Application(BaseModel):
     candidate = models.ForeignKey(
-        settings.AUTH_USER_MODEL, verbose_name="nomzod", on_delete=models.PROTECT, related_name="applications"
+        settings.AUTH_USER_MODEL, verbose_name="talaba", on_delete=models.PROTECT, related_name="applications"
     )
     group = models.ForeignKey(CourseGroup, verbose_name="guruh", on_delete=models.PROTECT, related_name="applications")
     status = models.CharField("holati", max_length=10, choices=ApplicationStatus.choices,
                               default=ApplicationStatus.PENDING)
-    reject_reason = models.TextField("rad etish sababi", blank=True, help_text="Nomzodga ko'rsatiladi.")
+    reject_reason = models.TextField("rad etish sababi", blank=True, help_text="Talabaga ko'rsatiladi.")
     language_certificate = models.FileField(
         "til sertifikati", upload_to="applications/certificates/%Y/%m/", blank=True,
         storage=get_private_storage,

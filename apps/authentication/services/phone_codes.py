@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from rest_framework import status
 
-from apps.accounts.models import Role, User
+from apps.accounts.models import Kind, User
 from apps.common import limits
 from apps.common.exceptions import ApiError
 from apps.integrations import sms
@@ -54,9 +54,9 @@ def _too_many(wait):
 
 
 def _should_send(phone, purpose):
-    """Parol faqat mavjud faol nomzodga tiklanadi; javob esa bir xil bo'ladi."""
+    """Parol faqat mavjud faol talabaga tiklanadi; javob esa bir xil bo'ladi."""
     if purpose == CodePurpose.RESET_PASSWORD:
-        return User.objects.filter(phone=phone, is_active=True, role=Role.CANDIDATE).exists()
+        return User.objects.filter(phone=phone, is_active=True, kind=Kind.CANDIDATE).exists()
     return True
 
 

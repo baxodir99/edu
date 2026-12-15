@@ -33,7 +33,7 @@ def exam_state(state):
         "module_id": state.module_id,
         "status": state.status,          # locked | available | review | passed | failed
         "attempts_used": state.attempts_used,
-        "attempts_allowed": state.exam.attempts,
+        "attempts_allowed": state.attempts_allowed,
         "attempts_left": state.attempts_left,
         "cycle": state.cycle,
         "best_score": state.best_score,
@@ -49,7 +49,7 @@ def quiz_body(state, attempt_body=None):
         "id": exam.pk, "kind": "exam", "title": exam.title or exam.module.title,
         "questions": attempt_body["questions"] if attempt_body else [],
         "time_limit": exam.time_limit_min * 60, "pass_score": exam.pass_score,
-        "attempts_allowed": exam.attempts, "attempts_used": state.attempts_used,
+        "attempts_allowed": state.attempts_allowed, "attempts_used": state.attempts_used,
         "attempts_left": state.attempts_left, "cycle": state.cycle, "status": state.status,
         "question_count": exam.question_count, "no_return": exam.no_return,
     }

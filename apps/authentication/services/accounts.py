@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.accounts.models import CitizenProfile, Role, User
+from apps.accounts.models import CitizenProfile, Kind, User
 from apps.common import limits
 from apps.common.exceptions import ApiError
 
@@ -43,7 +43,7 @@ def register(*, pinfl, passport, phone, email, password, sms_session_id, sms_cod
 
     try:
         with transaction.atomic():
-            user = User(phone=phone, email=email, full_name=person.full_name, role=Role.CANDIDATE)
+            user = User(phone=phone, email=email, full_name=person.full_name, kind=Kind.CANDIDATE)
             user.set_password(password)
             user.save()
             CitizenProfile.objects.create(
@@ -86,8 +86,8 @@ def login(*, phone, password, ip=None):
         )
 
     user = authenticate(phone=phone, password=password)
-    # Xodimlar nomzod kabinetiga kirmaydi — ular /admin/ dan foydalanadi
-    if user is None or user.role != Role.CANDIDATE:
+    # Xodimlar talaba kabinetiga kirmaydi — ular /admin/ dan foydalanadi
+    if user is None or user.kind != Kind.CANDIDATE:
         limits.hit(scopes)
         raise ApiError("invalid_credentials", "Telefon raqami yoki parol noto'g'ri.")
 
@@ -97,7 +97,7 @@ def login(*, phone, password, ip=None):
 
 def reset_password(*, phone, sms_session_id, sms_code, new_password):
     phone_codes.verify(sms_session_id, phone, CodePurpose.RESET_PASSWORD, sms_code)
-    user = User.objects.filter(phone=phone, is_active=True, role=Role.CANDIDATE).first()
+    user = User.objects.filter(phone=phone, is_active=True, kind=Kind.CANDIDATE).first()
     if user is None:  # kod bunday raqamga umuman yuborilmagan bo'ladi
         raise ApiError("invalid_code", "Kod noto'g'ri yoki muddati tugagan.")
     user.set_password(new_password)

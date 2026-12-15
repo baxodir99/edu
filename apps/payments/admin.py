@@ -32,7 +32,7 @@ class InvoiceAdmin(ModelAdmin):
     def number_or_dash(self, obj):
         return obj.number or "— (billing'da ochilmagan)"
 
-    @admin.display(description="nomzod", ordering="user__full_name")
+    @admin.display(description="talaba", ordering="user__full_name")
     def candidate(self, obj):
         return obj.user.full_name
 

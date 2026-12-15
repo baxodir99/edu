@@ -245,7 +245,7 @@ class PrivateFileTests(TestCase):
         url = f"/admin/files/certificate/{self.application.pk}"
         self.assertEqual(self.client.get(url).status_code, 302)        # login sahifasiga
         self.client.force_login(self.user)
-        self.assertEqual(self.client.get(url).status_code, 302)        # nomzod — xodim emas
+        self.assertEqual(self.client.get(url).status_code, 302)        # talaba — xodim emas
         self.client.force_login(User.objects.create_superuser(phone="998930000001", password=PASSWORD))
         res = self.client.get(url)
         self.assertEqual(res.status_code, 200)

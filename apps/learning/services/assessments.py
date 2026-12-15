@@ -24,9 +24,9 @@ from apps.common.utils import is_uuid
 from apps.courses.models import ExamOption, ExamQuestion, LessonType, QuizQuestionKind
 
 from ..models import (
-    ExamAnswer, ExamAttempt, LessonProgress, QuizSubmission, TaskAnswer, TaskStatus, TaskSubmission,
+    ExamAnswer, ExamAttempt, ExamGrant, LessonProgress, QuizSubmission, TaskAnswer, TaskStatus, TaskSubmission,
 )
-from . import progress
+from . import activity, progress
 
 GRACE = timedelta(seconds=10)        # tarmoq kechikishi: muddatdan keyin shuncha javob qabul qilinadi
 REWATCH_TYPES = (LessonType.ZOOM_VIDEO, LessonType.TEXT, LessonType.PDF, LessonType.SLIDES)
@@ -172,7 +172,7 @@ def submission_body(submission, task):
         "ratings": {str(a.part_id): a.level for a in answers},
         "comments": {str(a.part_id): a.comment for a in answers if a.comment},
         "text": submission.text, "submitted_at": ms(submission.submitted_at),
-        # ekspert bahosi — nomzod o'z bahosini yuborgandan keyingina (ko'chirib bo'lmasin)
+        # ekspert bahosi — talaba o'z bahosini yuborgandan keyingina (ko'chirib bo'lmasin)
         "expert_ratings": expert,
         "difference": {str(a.part_id): diff(a) for a in answers},     # 0 — mos keldi, ±N — N daraja farq
         "mentor_comment": submission.mentor_comment, "reviewed_at": submission.reviewed_at,
@@ -223,7 +223,7 @@ def submit_task(enrollment, lesson_id, ratings, comments=None, text=""):
 def review_task(submission, reviewer, accept, comment=""):
     """Mentor/admin: qabul qilish yoki qaytarish (qaytarishda izoh shart)."""
     if not accept and not comment.strip():
-        raise ValueError("Qaytarishda izoh yozing — nomzod nimani tuzatishini bilsin.")
+        raise ValueError("Qaytarishda izoh yozing — talaba nimani tuzatishini bilsin.")
     submission.status = TaskStatus.ACCEPTED if accept else TaskStatus.RETURNED
     submission.mentor_comment = comment.strip()
     submission.reviewed_by, submission.reviewed_at = reviewer, timezone.now()
@@ -313,6 +313,7 @@ def _my_attempt(user, attempt_id):
                .filter(pk=attempt_id, enrollment__user=user).first())
     if attempt is None:
         raise _not_found("Urinish topilmadi.")
+    activity.touch(attempt.enrollment_id)
     return attempt
 
 
@@ -357,7 +358,9 @@ def grade(attempt, auto=False):
     if not attempt.passed:
         used = ExamAttempt.objects.filter(enrollment_id=attempt.enrollment_id, exam_id=attempt.exam_id,
                                           cycle=attempt.cycle, submitted_at__isnull=False).count()
-        if used >= attempt.exam.attempts and not progress.ended(attempt.enrollment):
+        extra = sum(ExamGrant.objects.filter(enrollment_id=attempt.enrollment_id, exam_id=attempt.exam_id,
+                                             cycle=attempt.cycle).values_list("extra", flat=True))
+        if used >= attempt.exam.attempts + extra and not progress.ended(attempt.enrollment):
             reset_module(attempt.enrollment, attempt.exam.module_id)
     return attempt
 

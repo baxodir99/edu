@@ -2,7 +2,7 @@
 
 Qoida (foydalanuvchi, 2026-12-12): to'laganlar = o'rin bo'lsa qolganlar avtomatik
 yopiladi; admin o'rin qo'shsa yoki qabul muddatini uzaytirsa, ilgari tasdiqlangan
-nomzodlar admin qayta tasdiqlamasdan yangi invoice oladi, joy kim birinchi to'lasa.
+talabalar admin qayta tasdiqlamasdan yangi invoice oladi, joy kim birinchi to'lasa.
 """
 from datetime import timedelta
 from unittest import mock

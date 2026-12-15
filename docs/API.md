@@ -7,7 +7,7 @@ yangilanadi; to'liq va jonli tavsif — Swagger: `/api/docs/`.
 
 | Qoida | Qanday |
 |---|---|
-| Manzil | `{API_BASE_URL}` = `https://<server>/api/v1` |
+| Manzil | `{API_BASE_URL}` = `https://<server>/api/v1`; admin panel — `https://<server>/api/admin/v1` (9a-bosqich) |
 | Maydon nomlari | camelCase (`watchedSeconds`, `smsSessionId`) |
 | Holat va xato kodlari | snake_case (`in_progress`, `invalid_code`) |
 | Telefon | `998` + 9 raqam, faqat raqamlar: `998901234567` (frontenddagi `toApiPhone`) |
@@ -249,7 +249,7 @@ Filtrlar (ixtiyoriy): `?category=Gapirish`, `?access=group|open`.
 ```
 
 - `access`: `group` — pullik, guruhga ariza va to'lov bilan (3–4-bosqich);
-  `open` — tekin, nomzod o'zi yoziladi. Frontenddagi `Course` turida bu maydon
+  `open` — tekin, talaba o'zi yoziladi. Frontenddagi `Course` turida bu maydon
   yo'q — qo'shilishi kerak.
 - `price` — kurs narxi, so'mda (0 — bepul). Narx kursda (dastur yaratilganda
   belgilanadi), guruhda emas; guruh invoice'i shu narxda ochiladi.
@@ -293,7 +293,7 @@ Katalog kartasidagi hamma maydonlar, qo'shimcha:
 - `durationMin` (dars) — taxminiy daqiqa; `duration` (bo'lim) — tayyor matn.
 - **Muhim:** kurs sahifasida dars **mazmuni yo'q** — faqat reja (raqam, turi,
   nomi, davomiyligi). Video, matn, PDF, slaydlar, savollar, topshiriq qismlari —
-  kursga yozilgan nomzodga, dars ochiq bo'lsagina:
+  kursga yozilgan talabaga, dars ochiq bo'lsagina:
   `GET /courses/{courseId}/lessons/{lessonId}/material` (7-bosqich).
 - Jonli dars vaqti va havolasi kursda emas, **guruhda** belgilanadi (har
   guruhning Zoom vaqti boshqa) — 3/6-bosqich.
@@ -302,7 +302,7 @@ Katalog kartasidagi hamma maydonlar, qo'shimcha:
 
 ## 3-bosqich: guruh va ariza ✅ (2026-12-12)
 
-Nomzod yo'li: kurs sahifasi → guruhni tanlash → ariza formasi (IIV
+Talaba yo'li: kurs sahifasi → guruhni tanlash → ariza formasi (IIV
 ma'lumotlari + ixtiyoriy til sertifikati) → yuborish → "Arizalarim".
 Tekin kursda ariza yo'q — `POST /courses/{courseId}/enroll`.
 
@@ -385,10 +385,10 @@ Pullik kursga — `409 course_requires_application`.
 ## 4-bosqich: to'lov ✅ (2026-12-12)
 
 Ariza tasdiqlanganda server billing'da (registration bilan bir xil shlyuz)
-invoice ochadi. Nomzod "To'lovlar" sahifasida ko'radi va `payUrl` orqali
+invoice ochadi. Talaba "To'lovlar" sahifasida ko'radi va `payUrl` orqali
 to'laydi (yoki invoice raqami bilan istalgan to'lov ilovasida). To'langani
 billing callback'i yoki har 10 daqiqadagi tekshiruv bilan aniqlanadi →
-nomzod guruhga yoziladi.
+talaba guruhga yoziladi.
 
 ### To'lovlarim — `GET /payments` (token), bitta — `GET /payments/{id}`
 
@@ -414,7 +414,7 @@ nomzod guruhga yoziladi.
 
 Qoidalar:
 - invoice **30 kun** amal qiladi; o'tsa ariza rad etiladi (`note` da sabab),
-  qabul ochiq va joy bo'lsa nomzod "Qayta to'lov olish" bilan yangi invoice oladi (6-bosqich);
+  qabul ochiq va joy bo'lsa talaba "Qayta to'lov olish" bilan yangi invoice oladi (6-bosqich);
 - **joy to'ldi** (to'laganlar = o'rinlar) yoki **qabul yopildi** — to'lanmagan
   invoice'lar bekor, ko'rib chiqilmagan arizalar rad etiladi;
 - to'langach: `GET /applications` da `paid: true`, guruhda `seatsLeft` kamayadi.
@@ -437,7 +437,7 @@ bilan `{"data": {"serial": "<invoice>", "status": "PAID"}}` yuboradi.
 
 Joy to'lgani, qabul muddati tugagani yoki to'lov muddati o'tgani uchun **avtomatik**
 yopilgan, lekin ilgari **tasdiqlangan** ariza. Admin o'rin qo'shsa yoki qabul
-muddatini uzaytirsa, nomzodga SMS boradi ("joy ochildi"), `GET /applications` da
+muddatini uzaytirsa, talabaga SMS boradi ("joy ochildi"), `GET /applications` da
 `canReinvoice: true` va `note` da tushuntirish chiqadi. Tugma bosilganda:
 
 - ariza yana `approved`, yangi invoice ochiladi (`GET /payments` da `due`);
@@ -449,7 +449,7 @@ Javob: `201` + ariza (`GET /applications` dagi shakl).
 
 | Xato | Qachon |
 |---|---|
-| `404 NOT_FOUND` | ariza yo'q yoki boshqa nomzodniki |
+| `404 NOT_FOUND` | ariza yo'q yoki boshqa talabaniki |
 | `409 REINVOICE_NOT_ALLOWED` | admin rad etgan, hech tasdiqlanmagan, to'langan yoki allaqachon qayta olingan |
 | `409 ADMISSION_CLOSED` | qabul muddati o'tgan (admin uzaytirmagan) |
 | `409 GROUP_FULL` | bo'sh o'rin yo'q |
@@ -468,7 +468,7 @@ Hech tasdiqlanmagan (`pending` holatida yopilgan) ariza egasi qayta ariza topshi
   qat'i nazar), zanjirda keyingi darslar ochiladi. Yozuvni ko'rish majburiy emas.
 - Bo'limlarning sanasi yo'q: 1-bo'lim guruh boshlanish sanasida ochiladi, keyingilari
   faqat darslar zanjiri bo'yicha (7-bosqich).
-- Nomzod uchun havola 7-bosqichdagi `GET …/lessons/{lessonId}/material` da keladi;
+- Talaba uchun havola 7-bosqichdagi `GET …/lessons/{lessonId}/material` da keladi;
   mentor/admin uchun API — 9-bosqich (`/api/admin/v1`).
 
 ---
@@ -626,6 +626,193 @@ Xatolar: `422 EXAM_LOCKED` / `REVIEW_REQUIRED` / `EXAM_PASSED` / `COURSE_ENDED`,
 
 ---
 
+## 9a-bosqich: admin panel API — kirish, rollar, arizalar, guruhlar, talabalar, topshiriqlar, Zoom darslar 🔄 (2026-12-15)
+
+Admin panel — alohida frontend (frontchi yozmoqda; dizayn — "Ilm va Malaka — Admin panel"). Django admin
+(`/admin/`, Unfold) texnik zaxira bo'lib qoladi. Manzil: **`https://<server>/api/admin/v1`**. Qoidalar
+talaba API'si bilan bir xil (camelCase, xato formati, oxirida `/` yo'q). Farqlari:
+
+- ro'yxatlar spets bo'yicha: `{"items": [...], "page": 1, "limit": 25, "total": 120}`, so'rovda
+  `?page=1&limit=25` (limit ≤ 100), ko'pida `q`, `sort` (`-createdAt` — kamayish); tablari bor
+  ro'yxatlarda qo'shimcha `counts` (holat filtridan oldingi sonlar);
+- vaqt hamma joyda ISO 8601 (talaba API'sidagi epoch ms yo'q);
+- atamalar hamma joyda bir xil: **talaba** (`candidate`) va **mentor**. Admin API'da "candidate" = bitta
+  o'qish (talaba + kurs + guruh); `id` — o'qish id'si (`learning.Enrollment`);
+- har o'zgartirish amallar jurnaliga yoziladi (`GET /audit`).
+
+### Rollar, mentorlik va ko'rinish
+
+Ikki manba (foydalanuvchi qarori, 2026-12-15):
+
+1. **Rol** — dinamik: admin rol yaratadi va ruxsatlar matritsasini belgilaydi (rollar API — 9c, hozircha
+   Unfold'da "Rollar va ruxsatlar"). Rol adminga yordamchi uchun: masalan, faqat arizalarni ko'radi yoki
+   guruhlarni nazorat qiladi. **Rol ruxsati hamma guruhga amal qiladi.** "Super admin" — bosh admin, hammasi.
+2. **Mentorlik — rol emas.** Admin xodimni guruhga mentor qilib biriktiradi (`mentorIds`) — shu guruh unga
+   ko'rinadi va u yerda: `groups.view`, `candidates.view`, `tasks.view/update`, `live.view/update`,
+   `discussions.view/create/update`. Guruh sozlamasini (o'rin, sana) o'zgartirish — faqat rol bilan.
+   Rolsiz xodim ham mentor bo'la oladi.
+
+Ruxsat — `bo'lim.amal`, amallar: `view`, `create`, `update`, `delete`. Bo'limlar (dizayn menyusi bo'yicha):
+
+| Bo'lim | Nima |
+|---|---|
+| `applications` | arizalar |
+| `candidates` | talabalar: o'qish, progress; `update` — SMS, guruhni almashtirish, qo'shimcha urinish |
+| `groups` | guruhlar (o'rin, sana, mentorlar) |
+| `live` | Zoom darslar ("O'tkazildi", havola, qatnashuv) |
+| `tasks` | topshiriqlarni tekshirish |
+| `discussions` | muhokamalar — guruh chati (keyingi bosqich) |
+| `courses`, `content` | kurslar; bo'limlar, darslar, testlar (9b) |
+| `payments`, `settings` | 9c |
+| `staff` | xodimlar, rollar, jurnal |
+
+Boshlang'ich rollar: **Super admin** (hammasi, o'zgarmaydi), **Kontent menejeri** (`courses.*`, `content.*`),
+**Moderator** (arizalar, talabalar, muhokamalar — ko'rish va o'zgartirish), **Moliyachi** (`payments.view/update`,
+`applications.view`). Admin ularni o'zgartirishi yoki yangisini yaratishi mumkin.
+
+**Ko'rinish** guruhga bog'liq bo'limlarda (`groups`, `candidates`, `tasks`, `live`, `discussions`): rolda
+ruxsat bor — hamma guruh; faqat mentorlik — o'z guruhlari (boshqa guruhniki → `404`); hech biri → `403
+PERMISSION_DENIED`. Masalan, rolida `live.view` bor mentor hamma Zoom darsni ko'radi, lekin "O'tkazildi"ni
+faqat o'z guruhida bosa oladi. Arizalar guruh bo'yicha cheklanmaydi.
+
+### Kirish
+
+Asosiy yo'l — email kod; parol bilan kirish ham bor. Sessiya: access **15 daqiqa**, refresh **6 soat**
+(refresh sessiyani uzaytirmaydi — 6 soatdan keyin qayta kirish). Admin tokeni talaba API'sida,
+talaba tokeni admin API'da ishlamaydi.
+
+| So'rov | Body | Javob |
+|---|---|---|
+| `POST /auth/email/send` | `{email}` | `{sessionId, expiresIn: 300, retryAfter: 60}` — email xodimlarda bo'lmasa ham bir xil (xat ketmaydi) |
+| `POST /auth/email/verify` | `{sessionId, email, code}` | `{user, access, refresh}` |
+| `POST /auth/login` | `{login, password}` — login: telefon yoki email | `{user, access, refresh}` |
+| `POST /auth/refresh` | `{refresh}` | `{access, refresh}` (eski refresh yaroqsiz bo'ladi) |
+| `POST /auth/logout` | `{refresh}` | `204` |
+| `GET /me` | — | `user` |
+
+`user`:
+```json
+{ "id": "…", "name": "Dilnoza Karimova", "phone": "998900000011", "email": "mentor11@edu.test",
+  "role": null, "superAdmin": false,
+  "permissions": ["candidates.view", "discussions.create", "discussions.update", "discussions.view",
+                  "groups.view", "live.update", "live.view", "tasks.update", "tasks.view"],
+  "mentorGroupIds": ["…"] }
+```
+`permissions` — amaldagi ruxsatlar (rol + mentorlik), menyu shundan quriladi. `mentorGroupIds` — mentor
+bo'lgan guruhlar. Kod 5 daqiqa, 3 ta noto'g'ri urinish (`INVALID_CODE`, `details.attemptsLeft`), qayta
+yuborish 60 soniyadan keyin (`429`, `retryAfter`). Parol: 15 daqiqada 5 ta noto'g'ri urinish → `429`.
+
+### Bosh sahifa va jurnal
+
+- `GET /dashboard` — ruxsat bo'yicha, ruxsati yo'q bo'lim `null`; mentorga — o'z guruhlaridan:
+  - `applications {pending, awaitingPayment}`;
+  - `groups {running, upcoming}`;
+  - `candidates {active, completed, suspended, newThisMonth}`;
+  - `courses: [{course, mentor, candidates, lessons, modules, progress}]` — kurslar bo'yicha o'rtacha
+    o'zlashtirish (saqlangan progressdan, taxminiy);
+  - `activity: [{date, active}]` — oxirgi 7 kun, har kuni kurs bilan ishlagan talabalar soni;
+  - `exams: [{id, candidateId, candidate, course, module, moduleOrder, score, passed, attempt, attempts,
+    submittedAt}]` — so'nggi 5 ta bo'lim testi natijasi;
+  - `tasks {toReview, late}` (late — 48 soatdan ortiq);
+  - `live {upcoming: [seans…] (7 kun), notMarked (vaqti o'tgan, "O'tkazildi" bosilmagan),
+    withoutLink: [seans…] (7 kun ichida, havolasiz)}`;
+  - `payments {monthTotal (so'm), monthCount, pending, needsAttention}`.
+- `GET /audit?actorId=&action=&targetType=&targetId=` (`staff.view`) — `{actor, action, summary, targetType, targetId, meta, ip, createdAt}`.
+
+### Arizalar (`applications`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /applications?status=&groupId=&courseId=&paid=&q=&sort=` | `q` — F.I.Sh., telefon, JShShIR yoki `shortId`; `counts {pending, approved, rejected}` |
+| `GET /applications/{id}` | + `citizen` (IIV), `invoices[]` |
+| `GET /applications/{id}/certificate` | til sertifikati fayli (yo'q bo'lsa 404) |
+| `POST /applications/{id}/approve` | → invoice ochiladi; ko'rib chiqilmayotgan / joy yo'q → `422 APPLICATION_NOT_ALLOWED` |
+| `POST /applications/{id}/reject` `{reason}` | sabab talabaga ko'rinadi; to'langanini rad etib bo'lmaydi (422) |
+
+Element: `{id, shortId, status, candidate {id, name, phone, pinfl}, group {id, title}, course {id, title},
+createdAt, reviewedAt, reviewedBy, rejectReason, closedReason, paidAt, hasCertificate, invoice {id, number,
+amount, status, expiresAt, paidAt, needsAttention} | null}`. Ariza raqami — UUID (`id`); `shortId` — uning
+birinchi 8 belgisi, ro'yxatda ko'rsatish uchun.
+
+### Guruhlar (`groups`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /groups?courseId=&state=upcoming\|running\|finished&q=&sort=` | |
+| `POST /groups` (`groups.create`) | `{courseId, title, startsOn, endsOn, capacity, admissionOpensAt, admissionClosesAt, isPublished, mentorIds[]}` → `201`; jonli dars seanslari avtomatik |
+| `GET /groups/{id}` | |
+| `PATCH /groups/{id}` (`groups.update`) | istalgan maydon; o'rin oshsa yoki qabul uzaysa — "joy ochildi" SMS, javobda `smsSent` |
+| `GET /groups/{id}/candidates` (`candidates.view`) | `[{id, candidate, status, enrolledAt, completedAt, …progress}]` (pastda) |
+| `GET /groups/{id}/progress?moduleId=` (`candidates.view`) | `{stats, lessons, rows}` — pastda |
+| `GET /groups/{id}/progress/export?moduleId=` | shu matritsa — Excel (.xlsx) |
+
+Guruh: `{id, title, course, startsOn, endsOn, state, capacity, admissionOpensAt, admissionClosesAt,
+isPublished, admissionOpen, mentors: [{id, name, phone}], counts {pending, approved, paid, students}}`.
+
+Progress matritsasi:
+- `stats {candidates, capacity, averageProgress, tasks, tasksToReview, lagging}`;
+- `lessons: [{id, title, type, moduleId, moduleOrder, order}]`;
+- `rows: [{id, candidate, status, cells, exams: [examState], total, lagging}]`; katak — `{lessonId, state}`
+  + kichik testda `score` (eng yaxshi bal), topshiriqda `taskStatus`, Zoom darsda `attended` (null —
+  belgilanmagan).
+- **Ortda qolgan** (`lagging`): guruh o'tkazib bo'lgan oxirgi jonli darsdan oldingi darslarni tugatmagan.
+
+`examState`: `{examId, moduleId, status, attemptsUsed, attemptsAllowed, attemptsLeft, extra, cycle, bestScore,
+inProgress}` (`extra` — admin bergan qo'shimcha urinishlar).
+
+### Talabalar (`candidates`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /candidates?groupId=&courseId=&status=&q=&sort=name\|enrolledAt\|lastActivityAt` | `q` — F.I.Sh., telefon, JShShIR; `counts {active, completed, suspended}` |
+| `GET /candidates/{id}` | + `modules: [{id, order, title, lessons: [{id, title, type, state, openedAt, completedAt, watchedSeconds}], exam}]`, `nextLessonId` |
+| `GET /candidates/{id}/tasks` | topshiriq javoblari (pastdagi element) |
+| `GET /candidates/{id}/exams` | bo'lim testi urinishlari: `{id, examId, module, cycle, startedAt, deadline, submittedAt, autoSubmitted, correct, total, score, passed}` |
+| `GET /candidates/{id}/quizzes` | kichik test topshirishlari: `{id, lesson, submittedAt, correct, total, score, passed, wrongQuestionIds}` |
+| `GET /candidates/{id}/attendance` | `{sessionId, lesson, startsAt, heldAt, attended (null — belgilanmagan), minutes}` |
+| `POST /candidates/sms` `{candidateIds[], text}` (`candidates.update`) | ≤100 ta; bir telefonga bitta SMS → `{sent, failed: [id]}` |
+| `POST /candidates/{id}/move` `{groupId}` (`candidates.update`) | shu kursning tugamagan boshqa guruhiga; ariza ham o'tadi. `422 GROUP_FULL`, `GROUP_NOT_ALLOWED` |
+| `POST /candidates/{id}/extra-attempt` `{examId, extra=1, reason?}` (`candidates.update`) | → `examState`. Test ochiq yoki guruh tugab "o'tolmadi" bo'lganda; aks holda `422 ATTEMPT_NOT_ALLOWED` (`details.status`) |
+
+Element: `{id, candidate {id, name, phone, email}, course, group, status, enrolledAt, completedAt,
+lastActivityAt, progress, lessonsDone, lessonsTotal, examsPassed, examsTotal, currentLesson {id, title,
+moduleOrder, state}, currentExam (examState + moduleOrder) | null}`. Holat (`state`) talaba API'sidagi bilan
+bir manbadan: `locked | current | completed`.
+
+**Qo'shimcha urinish:** joriy siklga urinish qo'shadi (`attemptsAllowed = exam.attempts + extra`).
+Asosiy urinishlar tugagach ham bo'lim materiallari nollanmaydi — qo'shimchasi qolgan bo'lsa test ochiq.
+Guruh tugagan bo'lsa ham test qayta ochiladi. Urinishlar tugab materiallar nollangan (`review`) bo'lsa
+berilmaydi — talaba qayta ko'rgach yangi sikl o'zi ochiladi.
+
+### Topshiriq tekshiruvi (`tasks`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /tasks?status=submitted&groupId=&courseId=&q=` | navbat — eng eskisi birinchi; `counts {submitted, accepted, returned}` |
+| `GET /tasks/{id}` | + `text`, `levels`, `instructions`, `parts: [{id, title, instruction, media, expertLevel, level, comment, difference}]` |
+| `POST /tasks/{id}/accept` `{comment?}` | `tasks.update` |
+| `POST /tasks/{id}/return` `{comment}` | izoh shart; talaba qayta yuboradi |
+
+Element: `{id, status, candidateId, candidate, group, course, lesson {id, title, moduleOrder}, submittedAt,
+reviewedAt, reviewedBy, mentorComment}`. `difference`: 0 — mos, −1 — ekspertdan bir daraja past.
+
+### Zoom darslar va qatnashuv (`live`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /live-sessions?groupId=&from=YYYY-MM-DD&to=&held=` | vaqti qo'yilmaganlar oxirida |
+| `GET /live-sessions/{id}` | |
+| `PATCH /live-sessions/{id}` `{startsAt, joinUrl, recordingUrl}` | |
+| `POST /live-sessions/{id}/held` | "O'tkazildi" — guruhda keyingi darslar ochiladi |
+| `DELETE /live-sessions/{id}/held` | xato bosilgan bo'lsa; ochilgan darslar qayta yopilmaydi |
+| `GET /live-sessions/{id}/attendance` | seans + `items: [{candidateId, candidate, attended (null — belgilanmagan), minutes}]` |
+| `PUT /live-sessions/{id}/attendance` | `[{candidateId, attended, minutes?}]` — faqat yuborilganlar o'zgaradi; boshqa guruhniki → `422 NOT_IN_GROUP`. Dizayn bo'yicha qatnashuv saqlangach dars yakunlanadi — "O'tkazildi" avtomatik qo'yiladi |
+
+Seans: `{id, group, lesson {id, title, moduleOrder, durationMin}, startsAt, joinUrl, recordingUrl, held,
+heldAt, heldBy}`. Qatnashuv talabaning zanjirini to'smaydi (8-bosqich shu yerda).
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -633,8 +820,9 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 8. Zoom | qatnashuv (mentor belgilaydi; Zoom API keyin) |
-| 9. Admin API | `/api/admin/v1` — admin frontendi uchun (mentor: jonli dars, topshiriq tekshiruvi, guruh progressi) |
+| 9b. Muhokama | guruh chati: bitta guruhga bitta; mentor javobi, mahkamlash, yashirish, shikoyat; guruh tugab sertifikat berilgach yozib bo'lmaydi |
+| 9c. Admin API: kontent | kurslar, bo'limlar, darslar va materiallar, kichik test, topshiriq, test banki (Excel import), modul nazorati statistikasi, fayl yuklash |
+| 9d. Admin API: qolgani | foydalanuvchilar (xodim + talaba, bloklash, eksport), xodimlar va rollar (matritsa), to'lovlar, sozlamalar; talabalarni Excel'dan yuklash (Django admin) |
 | 10. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
 | Keyin |  `GET /me/stats`, `GET/PATCH /me/notifications` |
 
