@@ -815,7 +815,7 @@ heldAt, heldBy}`. Qatnashuv talabaning zanjirini to'smaydi (8-bosqich shu yerda)
 
 ---
 
-## 9b-bosqich: muhokama — guruh chati 🔄 (2026-12-15)
+## 9b-bosqich: muhokama — guruh chati ✅ (2026-12-15)
 
 Foydalanuvchi qarori: **bitta guruhga bitta chat** (dars turi emas). Guruh talabalari va mentorlari yozadi.
 Guruh darslari tugab sertifikat berilgach chat **yopiladi** — o'qish mumkin, yozib bo'lmaydi (hozircha admin
@@ -878,6 +878,137 @@ Shikoyat: `{id, reporter, reason, comment, status, createdAt, resolvedBy, resolv
 
 ---
 
+## 9c-bosqich: admin — kurslar, kontent, bo'lim testlari, fayl yuklash 🔄 (2026-12-15)
+
+Tuzilma: **kurs → bo'lim → dars** (dizayndagi kontent kutubxonasi, versiyalar, "biriktirish usuli" — YO'Q,
+foydalanuvchi qarori). Tahrir darhol hamma guruhga tushadi, shuning uchun talaba ishlatgan narsani buzadigan
+amallar taqiqlanadi: **`409 CONTENT_IN_USE`**, `details.usage` — nima ishlatilgani, masalan
+`{"progress": 12, "quizSubmissions": 3, "taskSubmissions": 1, "liveHeld": 1, "examAttempts": 4}`:
+
+- dars yoki bo'limni o'chirish, dars turini o'zgartirish — darsda talaba izi bo'lsa;
+- topshiriq qismini o'chirish yoki talaba tanlagan darajani ro'yxatdan olish;
+- bo'lim testini o'chirish (urinish bo'lsa), savolni o'chirish (javob berilgan yoki ochiq urinishda) — nofaol
+  qiling (`active: false`), tanlangan variantni o'chirish — matnini o'zgartiring;
+- kursni o'chirish — guruh yoki talaba bo'lsa (nashrdan oling).
+
+Ruxsat: `courses` — kurs ro'yxati, ma'lumotlari, nashr, mentorlar; `content` — bo'lim, dars, material, testlar.
+Mentor (rolsiz) bu bo'limlarni ko'rmaydi. Admin javobida to'g'ri javoblar va ekspert bahosi BOR.
+
+### Fayl yuklash
+
+`POST /uploads` (multipart: `file`, `kind`) → `{id, kind, fileName, size, url, pageCount, width, height}`
+(`201`). Ruxsat: `content` yoki `courses` da yaratish/o'zgartirish. Keyin materialda `mediaId` bilan
+biriktiriladi; 24 soat ichida biriktirilmagan fayl o'chadi (`cleanup_uploads` cron).
+
+| `kind` | Formatlar | Chegara | Tekshiruv |
+|---|---|---|---|
+| `pdf` | pdf | 50 MB | sahifalar sanaladi, buzilgani rad |
+| `image` | jpg, jpeg, png, webp | 10 MB | rasm ochiladi, o'lchami |
+| `video` | mp4, webm | 500 MB | — (uzunligini admin kiritadi) |
+| `audio` | mp3, m4a, ogg, wav, webm | 50 MB | — |
+| `file` | pdf, zip, docx, doc, txt | 100 MB | — |
+
+Xato → `400 VALIDATION_ERROR`, `details.fields.file` (yoki `kind`).
+
+### Kurslar (`courses`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /courses?status=published\|draft&category=&q=&sort=title\|createdAt\|candidates` | `counts {all, published, draft}`, `categories` |
+| `POST /courses` | yangi (qoralama) — `{title, category, mentorId, summary, access?, level?, hours?, price?, description?, outcomes[], topics[], requirements[{text, kind: knowledge\|equipment}], coverMediaId?, introVideoMediaId?, introVideoUrl?, order?}` |
+| `GET /courses/{id}` | ma'lumotlar + `modulesTree` + `issues` |
+| `PATCH /courses/{id}` | qisman; ro'yxatlar berilsa to'liq almashtiriladi; `coverMediaId: null` — muqovani olib tashlash |
+| `DELETE /courses/{id}` | guruh/talaba bo'lmasa |
+| `POST /courses/{id}/publish` | nashr; `error` darajali muammo bo'lsa `422 NOT_READY`, `details.issues` |
+| `DELETE /courses/{id}/publish` | nashrdan olish (saytda ko'rinmaydi) |
+| `GET /mentors` | `{items: [{id, name, position, photo, userId, courses}]}` |
+
+Ro'yxat elementi: `{id, title, category, access, level, mentor {id, name, position, photo, userId}, hours, price,
+published, cover, modules, lessons, candidates, groups, averageProgress, order, updatedAt}`.
+`modulesTree`: `[{id, order, title, durationLabel, lessons: [{id, order, title, type, durationMin, hasMaterial}],
+exam: {id, questionCount, attempts, passScore, timeLimitMin, bank, bankActive} | null}]`.
+`issues` ("Ko'rib chiqish"): `[{level: error|warning, code, message, moduleId?, lessonId?, examId?}]` —
+`no_lessons`, `no_summary` (error); `no_cover`, `empty_module`, `no_material`, `small_bank` (faol savollar
+urinishdagi savollar sonidan kam) — warning.
+
+### Bo'limlar va darslar (`content`)
+
+| So'rov | Izoh |
+|---|---|
+| `POST /courses/{id}/modules` `{title, durationLabel?}` | oxiriga |
+| `PUT /courses/{id}/modules/order` `{ids: [...]}` | HAMMA bo'limlar yangi tartibda (aks holda `400`) |
+| `PATCH /modules/{id}` · `DELETE /modules/{id}` | |
+| `POST /modules/{id}/lessons` `{title, type, durationMin?}` | bo'lim oxiriga; material keyin |
+| `PUT /modules/{id}/lessons/order` `{ids}` | |
+| `GET /lessons/{id}` | `{id, moduleId, courseId, order, title, type, durationMin, hasMaterial, material, usage}` |
+| `PATCH /lessons/{id}` `{title?, durationMin?, type?, moduleId?}` | tur o'zgarsa material o'chadi (`materialReset: true`); `moduleId` — shu kurs ichida ko'chirish (oxiriga) |
+| `DELETE /lessons/{id}` | |
+| `PUT /lessons/{id}/material` | matn, PDF, slaydlar, jonli dars, video (pastda) |
+| `PUT /lessons/{id}/quiz` | kichik test |
+| `PUT /lessons/{id}/assignment` | topshiriq |
+
+Boshqa turdagi darsga material yuborilsa → `422 WRONG_TYPE`. `material` (GET) shakli PUT bilan bir xil,
+fayllar o'rnida URL (`url`, `image`, `file`, `poster`).
+
+```jsonc
+// text
+{ "bodyHtml": "<p>…</p>", "readMin": 15 }              // HTML tozalanadi (script, on* — olib tashlanadi)
+// pdf  → javobda {url, fileName, pageCount, downloadable}
+{ "mediaId": "uuid", "downloadable": false }          // mediaId birinchi marta majburiy
+// slides — to'liq ro'yxat; `id` — mavjud slayd (rasmi qoladi), yangi slaydga mediaId
+{ "slides": [{ "id": "uuid" , "note": "Kirish" }, { "mediaId": "uuid", "note": "" }] }
+// zoom — kurs darajasida; vaqt/havola guruhda (`/live-sessions`)
+{ "durationMin": 90, "agenda": "Reja" }
+// zoom_video
+{ "source": "upload|url", "mediaId": "uuid", "url": "https://…", "posterMediaId": "uuid|null",
+  "durationSec": 600, "minWatchPct": 95, "noSeek": true }
+```
+
+Kichik test (`PUT /lessons/{id}/quiz`) — savollar TO'LIQ ro'yxat; `id` bilan kelgani yangilanadi (id saqlanadi —
+talabalarning oldingi javoblari buzilmaydi), kelmagani o'chadi:
+
+```jsonc
+{ "instructions": "…", "passScore": 70, "showAnswers": true, "retake": false,
+  "questions": [
+    { "id": "uuid?", "kind": "single|multi|match|short", "text": "…", "explain": "…", "answerText": "(short)",
+      "options": [{ "id": "uuid?", "text": "…", "isCorrect": true, "matchKey": "(match)" }] } ] }
+```
+
+Qoidalar: single — 2+ variant, aynan 1 to'g'ri; multi — kamida 1 to'g'ri; match — har variantda `matchKey`;
+short — variantsiz, `answerText` majburiy.
+
+Topshiriq (`PUT /lessons/{id}/assignment`):
+
+```jsonc
+{ "instructions": "…", "levels": ["A2", "B1", "B2", "C1"], "needsReview": false, "maxFileMb": 500,
+  "parts": [{ "id": "uuid?", "title": "Namuna 1", "instruction": "…", "expertLevel": "B2",
+              "media": [{ "id": "uuid?" }, { "mediaId": "uuid" }] }] }   // audio/video/image/file
+```
+
+`expertLevel` — `levels` dan biri (talabaga javob yubormaguncha ko'rinmaydi). Fayl `maxFileMb` dan katta → `400`.
+
+### Modul nazorati — bo'lim testlari (`content`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /exams?courseId=` | `[test + candidates, passRate]` |
+| `GET /modules/{id}/exam` | test yoki `null` |
+| `PUT /modules/{id}/exam` | yaratish (`201`) yoki sozlash: `{title?, questionCount, timeLimitMin, attempts, passScore, shuffleQuestions, shuffleOptions, noReturn}` |
+| `DELETE /modules/{id}/exam` | urinish bo'lmasa |
+| `GET /exams/{id}?groupId=` | test + `stats {candidates, attempts, passed, passRate, averageScore, hardest: [{questionId, order, text, correctPct, answers}]}` |
+| `GET /exams/{id}/questions?q=&difficulty=easy\|medium\|hard&active=true\|false` | bank: `{id, order, text, difficulty, active, correctAnswer, correctPct, answers, options[{id, text, isCorrect}]}` |
+| `POST /exams/{id}/questions` `{text, difficulty?, active?, options[{text, isCorrect}]}` | 2+ variant, aynan 1 to'g'ri |
+| `PATCH /exam-questions/{id}` | qisman; `options` — to'liq ro'yxat (`id` bilan) |
+| `DELETE /exam-questions/{id}` | |
+| `GET /exams/{id}/questions/template` | Excel shablon |
+| `POST /exams/{id}/questions/import?dryRun=true` (multipart `file`) | `{created, valid}`; xato qator bo'lsa HECH NARSA saqlanmaydi: `400 VALIDATION_ERROR`, `details.rows: [{row, message}]` |
+
+Excel ustunlari: `Savol | A | B | C | D | E | F | To'g'ri javob (harf) | Qiyinlik (oson/o'rta/qiyin)`, 1-qator
+sarlavha. Dizayndagi "3-urinishdan keyin kursni to'xtatish" yo'q: urinishlar tugasa bo'lim qayta ko'riladi va
+yana shuncha urinish (7b qarori).
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -885,7 +1016,6 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 9c. Admin API: kontent | kurslar, bo'limlar, darslar va materiallar, kichik test, topshiriq, test banki (Excel import), modul nazorati statistikasi, fayl yuklash |
 | 9d. Admin API: qolgani | foydalanuvchilar (xodim + talaba, bloklash, eksport), xodimlar va rollar (matritsa), to'lovlar, sozlamalar; talabalarni Excel'dan yuklash (Django admin) |
 | 10. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
 | Keyin |  `GET /me/stats`, `GET/PATCH /me/notifications` |

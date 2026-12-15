@@ -92,6 +92,11 @@ NAVIGATION = [
                 "link": reverse_lazy("admin:courses_assignmentpart_changelist"),
             },
             {
+                "title": "Yuklangan fayllar",
+                "icon": "upload_file",
+                "link": reverse_lazy("admin:uploads_media_changelist"),
+            },
+            {
                 "title": "Mentorlar",
                 "icon": "person_book",
                 "link": reverse_lazy("admin:courses_mentor_changelist"),
