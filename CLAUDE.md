@@ -74,7 +74,7 @@ Namuna mentorlar (`seed_demo`): `998900000011–13` / `mentor11–13@edu.test`, 
 | 8. Zoom qatnashuvi | 9a ichida (Zoom API yo'q — havola va qatnashuvni mentor qo'yadi) |
 | 9a. Admin API: kirish, rollar + mentorlik, jurnal, bosh sahifa, arizalar, guruhlar (+Excel), talabalar (+SMS, guruh almashtirish, qo'shimcha urinish), topshiriqlar, Zoom dars + qatnashuv | ✅ 2026-12-15 — branch `phase-9a-admin-api`, `main` ga c7e7cec; 225 test, qamrov 97%. Dizayn (admin panel artifact) bo'yicha qayta ko'rildi |
 | 9b. Muhokama: guruh chati (bitta guruhga bitta), mentor javobi, moderatsiya; tugab sertifikat berilgach yopiladi | ✅ 2026-12-15 — branch `phase-9b-discussions`, `main` ga 41ffdf8; 246 test, qamrov 98% |
-| 9c. Admin API: kontent (kurs, bo'lim, dars, material, test banki + Excel, modul nazorati statistikasi, fayl yuklash) | ⏳ |
+| 9c. Admin API: kontent (kurs, bo'lim, dars, material, test banki + Excel, modul nazorati statistikasi, fayl yuklash) | 🔄 2026-12-15 — branch `phase-9c-content`; 263 test, qamrov 98%. Commit qilinmagan |
 | 9d. Admin API: foydalanuvchilar, xodimlar/rollar, to'lovlar, sozlamalar; talabalarni Excel'dan (Django admin) | ⏳ |
 | 10. Sertifikat · 11. Infra | ⏳ |
 
@@ -218,6 +218,17 @@ Commit/push — faqat foydalanuvchi aytganda.
 - Chat varaqlash kursori `(created_at, pk)` bo'yicha; bir vaqtda yozilgan xabarlar tartibi UUID bo'yicha (barqaror,
   lekin yozilish tartibi emas). Testda vaqtni qo'lda qo'yish kerak (Windows'da `now()` bir xil chiqishi mumkin).
 - Talaba yozish limiti `limits` keshida (`chat:<user>`, 10/daq, 200/kun); xodimga cheklov yo'q.
+- **Kontent tahriri (9c) — versiyasiz, darhol hammaga.** O'quv jadvallari (`LessonProgress`, submissions,
+  `ExamAnswer`, `TaskAnswer`) kontentga CASCADE — shuning uchun o'chirish/tur almashtirish faqat
+  `courses/services/editor.py` va `bank.py` orqali (talaba izi bo'lsa `409 CONTENT_IN_USE`). Django admin'da
+  bunday himoya YO'Q (texnik, faqat superuser). Kichik test/topshiriq/variantlar `id` bo'yicha yangilanadi
+  (id saqlanadi) — o'chirib qayta yaratilmasin.
+- `BaseModel` UUID PK yaratilganda darhol to'ladi: yangi obyektni `obj.pk` bilan emas, `obj._state.adding` bilan
+  aniqlash.
+- Fayllar (`apps/uploads`, `Media`): `POST /uploads` → materialda `mediaId`; `files.attach()` material maydonini
+  o'sha faylga yo'naltiradi (nusxa yo'q). Almashtirilgan eski fayl diskda qoladi. Biriktirilmaganlari —
+  `cleanup_uploads` (cron, kuniga bir marta). Serverda nginx `client_max_body_size` ≥ 500M (video).
+- Admin API'da JSON `null` — `HttpResponse(b"null")` (DRF `Response(None)` bo'sh tana beradi).
 
 ## Tarix
 
@@ -235,3 +246,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-15 | 7b `main` ga (495ccce), push. 9-bosqich qarorlari: admin panel — alohida frontend, API `/api/admin/v1`; rollar dinamik; xodim faqat biriktirilgan guruhlarni ko'radi; kirish email kod + parol, sessiya 6 soat; xodimni admin kiritadi; 9a/9b/9c; qatnashuv 9a da. 9a (`phase-9a-admin-api`): `apps/staff` (Role, RolePermission, AuditLog, EmailCode; access/auth/audit servislari), `User.role` → `kind` + FK rol (eski admin → Super admin, mentor → Mentor), `learning.Attendance`, `apps/backoffice` — 31 endpoint (kirish, me, dashboard, jurnal, arizalar, guruhlar + progress matritsasi, talabalar, topshiriq tekshiruvi, jonli dars + qatnashuv); Unfold: rollar, jurnal, qatnashuv; seed_demo — mentor emaillari, qatnashuv. Jonli serverda: mentor email kod bilan kirdi, faqat 3 guruhini ko'rdi, arizalar/guruh sozlamasi 403 |
 | 2026-12-15 | Dizayn (admin panel artifact) bilan solishtirildi, foydalanuvchi qarorlari: mentor rol emas (guruhga biriktirish), rollar — adminga yordamchilar (hamma guruh), atamalar talaba/mentor, muhokama — guruh chati (9b), qolgan farqlarda oldingi qarorlar. 9a qayta: `access` (rol + mentorlik, bo'lim × amal bo'yicha kesish), bo'limlar dizayn bo'yicha (11 ta), boshlang'ich rollar (Kontent menejeri, Moderator, Moliyachi), `/students` → `/candidates`, "nomzod" → "talaba" (verbose migratsiyalar); qo'shildi: tablar sonlari, ariza `shortId`, guruh ko'rsatkichlari + ortda qolganlar + Excel, qatnashuv → "o'tkazildi", talabaga SMS / guruhni almashtirish / qo'shimcha urinish (`ExamGrant`), faollik (`last_activity_at`, `ActivityDay`), bosh sahifa (tushum, haftalik faollik, kurslar progressi, so'nggi testlar). 225 test, qamrov 97%. Jonli serverda tekshirildi |
 | 2026-12-15 | 9a `main` ga (c7e7cec), push. 9b (`phase-9b-discussions`): `apps/discussions` — `GroupChat` (guruhga bitta, yopiladi), `Message` (javob, mahkamlash, yashirish, yumshoq o'chirish), `MessageReport`; talaba API (`/groups/{id}/chat`, xabarlar kursor bilan, yozish 10/daq, o'chirish, shikoyat); admin API `/discussions` (ro'yxat, javobsiz/shikoyat/yashirilgan filtrlari, mentor javobi, mahkamlash, yashirish, o'chirish — faqat rol, yopish/ochish, shikoyatlar); bosh sahifada `discussions`; Unfold: chatlar, xabarlar, shikoyatlar; seed_demo — davom etayotgan guruh chati. 246 test, qamrov 98% |
+| 2026-12-15 | 9b `main` ga (41ffdf8), push. 9c (`phase-9c-content`): `apps/uploads` (`Media`, `POST /uploads`, tekshiruv: PDF sahifalari, rasm; `cleanup_uploads`); `courses/services/editor.py` (kurs, bo'lim, dars, material 5 tur, kichik test, topshiriq; tartib; talaba izi bo'lsa 409) va `bank.py` (bo'lim testi, savollar, Excel shablon/import, statistika); admin API: `/courses` (+nashr tekshiruvi `issues`), `/mentors`, `/modules`, `/lessons` (+material/quiz/assignment), `/exams` (+savollar, import, statistika). Dizayndan olinmadi: kontent kutubxonasi/versiyalar, 3-urinishdan keyin to'xtatish |

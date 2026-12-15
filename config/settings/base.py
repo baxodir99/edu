@@ -43,6 +43,7 @@ LOCAL_APPS = [
     "apps.admissions",
     "apps.learning",
     "apps.payments",
+    "apps.uploads",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -148,6 +149,13 @@ SPECTACULAR_SETTINGS = {
         "drf_spectacular.hooks.postprocess_schema_enums",
         "drf_spectacular.contrib.djangorestframework_camel_case.camelize_serializer_fields",
     ],
+    # bir xil nomli "kind" maydonlari (har xil tanlovlar)
+    "ENUM_NAME_OVERRIDES": {
+        "MediaKindEnum": "apps.uploads.models.MediaKind",
+        "PartMediaKindEnum": "apps.courses.models.MediaKind",
+        "QuizQuestionKindEnum": "apps.courses.models.QuizQuestionKind",
+        "RequirementKindEnum": "apps.courses.models.RequirementKind",
+    },
 }
 
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])

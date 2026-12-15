@@ -1,7 +1,9 @@
 """`/api/admin/v1/...` — admin panel API (9a-bosqich). docs/API.md, "Admin API" bo'limi."""
 from django.urls import path
 
-from . import applications, auth, candidates, dashboard, discussions, groups, live, tasks
+from . import (
+    applications, auth, candidates, content, courses, dashboard, discussions, exams, groups, live, tasks,
+)
 
 urlpatterns = [
     path("auth/email/send", auth.EmailSendView.as_view()),
@@ -55,4 +57,27 @@ urlpatterns = [
     path("discussions/<str:pk>", discussions.DiscussionDetailView.as_view()),
     path("discussions/<str:pk>/messages", discussions.DiscussionMessagesView.as_view()),
     path("discussions/<str:pk>/close", discussions.CloseView.as_view()),
+
+    # 9c: kurslar va kontent
+    path("courses", courses.CourseListView.as_view()),
+    path("courses/<str:pk>", courses.CourseDetailView.as_view()),
+    path("courses/<str:pk>/publish", courses.CoursePublishView.as_view()),
+    path("courses/<str:pk>/modules", content.ModuleListView.as_view()),
+    path("courses/<str:pk>/modules/order", content.ModuleOrderView.as_view()),
+    path("mentors", courses.MentorListView.as_view()),
+    path("modules/<str:pk>", content.ModuleDetailView.as_view()),
+    path("modules/<str:pk>/lessons", content.LessonListView.as_view()),
+    path("modules/<str:pk>/lessons/order", content.LessonOrderView.as_view()),
+    path("modules/<str:pk>/exam", exams.ModuleExamView.as_view()),
+    path("lessons/<str:pk>", content.LessonDetailView.as_view()),
+    path("lessons/<str:pk>/material", content.LessonMaterialView.as_view()),
+    path("lessons/<str:pk>/quiz", content.LessonQuizView.as_view()),
+    path("lessons/<str:pk>/assignment", content.LessonAssignmentView.as_view()),
+    path("exams", exams.ExamListView.as_view()),
+    path("exams/<str:pk>", exams.ExamDetailView.as_view()),
+    path("exams/<str:pk>/questions", exams.QuestionListView.as_view()),
+    path("exams/<str:pk>/questions/template", exams.QuestionTemplateView.as_view()),
+    path("exams/<str:pk>/questions/import", exams.QuestionImportView.as_view()),
+    path("exam-questions/<str:pk>", exams.QuestionDetailView.as_view()),
+    path("uploads", content.UploadView.as_view()),
 ]

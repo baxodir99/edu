@@ -101,7 +101,7 @@ FILTER = OpenApiParameter("filter", description="all | unanswered (javobsiz) | r
 CURSOR = [OpenApiParameter("before"), OpenApiParameter("after"), OpenApiParameter("limit", int)]
 
 
-class PostInput(serializers.Serializer):
+class StaffPostInput(serializers.Serializer):
     text = serializers.CharField(max_length=4000, allow_blank=True, trim_whitespace=False)
     reply_to_id = serializers.UUIDField(required=False, allow_null=True)
 
@@ -149,10 +149,10 @@ class DiscussionMessagesView(StaffView):
                                                 after=_cursor(chat, request.query_params.get("after")), limit=limit)
         return Response({"items": [staff_message_body(m, request.user) for m in rows], "has_more": has_more})
 
-    @extend_schema(request=PostInput, tags=TAG, summary="Mentor sifatida yozish (javob — `replyToId`)")
+    @extend_schema(request=StaffPostInput, tags=TAG, summary="Mentor sifatida yozish (javob — `replyToId`)")
     def post(self, request, pk):
         group = _group(self, pk)
-        data = validated(PostInput, request.data)
+        data = validated(StaffPostInput, request.data)
         message = service.post(service.chat_of(group), request.user, data["text"], data.get("reply_to_id"))
         return Response(staff_message_body(message, request.user), status=status.HTTP_201_CREATED)
 
