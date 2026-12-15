@@ -494,7 +494,8 @@ Barcha so'rovlar token bilan. Kursda o'qimasa — `404 NOT_ENROLLED`.
 | `pdf` | `pagesViewed ≥ pageCount` | `PATCH …/progress {pagesViewed}` |
 | `slides` | `slidesViewed ≥` slaydlar soni | `PATCH …/progress {slidesViewed}` |
 | `zoom` | guruhda mentor/admin "O'tkazildi" bosgan — **qatnashmagan bo'lsa ham** | o'zi |
-| `quiz`, `task` | 7b-bosqichda (hozircha bajarilmaydi — zanjir shu yerda to'xtaydi) | |
+| `quiz` | natija `passScore` (standart 70%) dan past emas | `POST …/check` (7b) |
+| `task` | javob yuborilgan — mentor tekshirishini **kutmaydi** | `POST …/submission` (7b) |
 
 ### Kurslarim — `GET /enrollments`; bitta kurs — `GET /courses/{courseId}/enrollment`
 
@@ -514,7 +515,10 @@ Barcha so'rovlar token bilan. Kursda o'qimasa — `404 NOT_ENROLLED`.
 - `GET /enrollments` — massiv, kurs nomi bo'yicha; har kursdan oxirgi o'qish. Tekin kursda `group: null`.
 - `lessons` — kurs tartibida (bo'lim → dars). `newD` dagi `LessonState` maydonlari + `moduleId`, `type`,
   `pagesViewed`, `slidesViewed`. `taskDone` — video bo'lmagan dars bajarilgan.
-- `exams[].status`: `locked` | `available` (7b da `passed`, `failed`). Faqat bankida faol savoli bor bo'limlar.
+- `exams[]`: `{ examId, moduleId, status, attemptsUsed, attemptsAllowed, attemptsLeft, cycle, bestScore, inProgress }`.
+  `status`: `locked` | `available` | `review` (urinishlar tugadi — materiallarni qayta ko'rish) | `passed` |
+  `failed` (guruh tugadi, o'tolmadi). Faqat bankida faol savoli bor bo'limlar.
+- `status` (o'qish): `active` | `completed` | `suspended` (guruh tugadi, o'tolmadi — "o'tolmadingiz").
 - `nextLessonId` — ochish kerak bo'lgan dars (birinchi `current`).
 
 ### Progress — `PATCH /courses/{courseId}/lessons/{lessonId}/progress`
@@ -551,6 +555,77 @@ Fayllar hozircha oddiy `/media/` havolasi (imzolangan qisqa muddatli URL — 11-
 
 ---
 
+## 7b-bosqich: kichik test, topshiriq, bo'lim testi ✅ (2026-12-14)
+
+Kalitlari UUID bo'lgan lug'atlar (`answers`, `ratings`, `comments`) camelCase'ga aylantirilmaydi —
+kalit sifatida id'ni o'zgarishsiz yuboring.
+
+### Kichik test — `GET / POST /courses/{courseId}/lessons/{lessonId}/check`
+
+`GET` → `{ lessonId, instructions, passScore, retake, questions, lastResult }`; savollar **javobsiz**:
+`{ id, kind, text, options: [{ id, text }], keys? }` — `kind`: `single` | `multi` | `match` | `short`;
+`match` da `keys` — tanlanadigan kalitlar ro'yxati; `short` da `options: []`.
+
+`POST { "answers": { "<savolId>": <javob> } }` — **hamma** savolga javob shart (aks holda `400`):
+`single` → `"optionId"`, `multi` → `["optionId", …]`, `match` → `{ "optionId": "kalit" }`, `short` → `"matn"`
+(katta-kichik harf va bo'shliqlar hisobga olinmaydi).
+
+Javob: `{ correct, total, score, passed, wrongQuestionIds, submittedAt, answerKey, enrollment }`.
+- `passed` — `score ≥ passScore`. O'tolmasa qayta yechadi (cheklovsiz), dars `current` qoladi.
+- `answerKey` — faqat o'tgach va admin "to'g'ri javoblarni ko'rsatish" ni yoqqan bo'lsa (aks holda `null`).
+- O'tgandan keyin `retake: false` bo'lsa yangi yuborish oldingi natijani qaytaradi.
+- `submittedAt` — epoch millisekund (`newD` turi bo'yicha).
+
+### Topshiriq — `GET / POST /courses/{courseId}/lessons/{lessonId}/submission`
+
+`POST { "ratings": { "<qismId>": "B2" }, "comments": { "<qismId>": "izoh" }, "text": "asoslash" }` —
+har qismga daraja (material'dagi `levels` dan) shart. `201 { submission, enrollment }`.
+
+`submission` (`GET` ham shu, yo'q bo'lsa `null`):
+```json
+{ "lessonId": "…", "status": "submitted", "ratings": {"…": "B1"}, "comments": {}, "text": "…",
+  "submittedAt": 1765720000000, "expertRatings": {"…": "B2"}, "difference": {"…": -1},
+  "mentorComment": "", "reviewedAt": null }
+```
+- `expertRatings` — yuborilgandan keyingina (materialda yo'q). `difference`: `0` — mos keldi, `-1` — bir daraja past, `+2` — ikki daraja yuqori.
+- `status`: `submitted` → mentor `accepted` yoki `returned` (izoh bilan). `returned` bo'lsa qayta yuboradi;
+  boshqa holatda qayta yuborish — `409 ALREADY_SUBMITTED`.
+- Dars yuborilgan zahoti bajarilgan — zanjir mentorni kutmaydi. Mentor tekshiruvi hozircha admin panelda
+  ("Topshiriq javoblari"), mentor API — 9-bosqich.
+
+### Bo'lim testi (frontendda `quiz`, `quizId` = `examId`)
+
+| So'rov | Javob |
+|---|---|
+| `GET /courses/{c}/quizzes/{quizId}` | `Quiz`: `{ id, kind: "exam", title, questions, timeLimit (s), passScore, attemptsAllowed, attemptsUsed, attemptsLeft, cycle, status, questionCount, noReturn }` |
+| `GET …/access` | `{ allowed, reason, message }`; `reason`: `exam_locked` \| `review_required` \| `exam_passed` \| `course_ended` |
+| `POST …/attempts` | `201 QuizAttempt` — ochiq urinish bo'lsa **o'sha** (vaqt qayta boshlanmaydi) |
+| `GET …/attempt` | joriy urinish yoki `null` |
+| `PUT /attempts/{attemptId}/answers/{questionId}` `{ optionId }` | `QuizAttempt` |
+| `POST /attempts/{attemptId}/submit` | `QuizResult` (qayta bosilsa — o'sha natija) |
+| `GET …/result` | oxirgi natija yoki `null` |
+
+`QuizAttempt`: `{ id, quizId, courseId, deadline (epoch ms), submittedAt, noReturn, cycle, answers: {savolId: optionId}, questions: [{ id, text, options: [{ id, text }] }] }`.
+Savollar **har urinishda bankdan tasodifiy** (`questionCount` ta), variantlar aralashtirilgan — shuning
+uchun `GET …/quizzes/{id}` dagi `questions` faqat joriy urinishniki (urinish yo'q bo'lsa `[]`).
+
+`QuizResult`: `{ quizId, correct, total, score, passed, wrongQuestionIds, attemptsLeft, reviewRequired, courseSuspended, nextLessonId, cycle, autoSubmitted }`.
+To'g'ri javoblar **hech qachon** qaytarilmaydi.
+
+Qoidalar:
+- urinish topshirilganda sarflanadi; vaqt tugasa (+10 s) server o'zi yopadi (`autoSubmitted: true`);
+- `noReturn` — javob berilgan savolni o'zgartirib bo'lmaydi (`409 ANSWER_LOCKED`);
+- siklda `attemptsAllowed` ta urinish; tugasa (`reviewRequired: true`, status `review`) bo'limdagi video,
+  matn, PDF, slaydlar **noldan** — qayta ko'rilgach yangi sikl (`cycle + 1`) va yana shuncha urinish;
+  kichik test, topshiriq va jonli dars saqlanadi; darslar yopilmaydi (istalgan tartibda qayta ko'riladi);
+- guruh tugagach (`endsOn` o'tdi) qayta ochilmaydi: o'tilmagan test `failed`, o'qish `suspended`,
+  materiallar ochiq qoladi.
+
+Xatolar: `422 EXAM_LOCKED` / `REVIEW_REQUIRED` / `EXAM_PASSED` / `COURSE_ENDED`, `409 ATTEMPT_CLOSED`,
+`409 ANSWER_LOCKED`, `400 VALIDATION_ERROR` (variant bu savolniki emas), `404` (urinish boshqaniki).
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -558,9 +633,10 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 7b. Test va topshiriq | `GET/POST …/lessons/{lessonId}/check` (kichik test), `GET/POST …/lessons/{lessonId}/submission`, `GET /courses/{courseId}/quizzes/{quizId}`, `GET …/access`, `POST …/attempts`, `GET …/attempt`, `PUT /attempts/{attemptId}/answers/{questionId}`, `POST /attempts/{attemptId}/submit`, `GET …/result` |
-| 7. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
-| 8. Qolganlar | `GET /me/stats`, `GET/PATCH /me/notifications` |
+| 8. Zoom | qatnashuv (mentor belgilaydi; Zoom API keyin) |
+| 9. Admin API | `/api/admin/v1` — admin frontendi uchun (mentor: jonli dars, topshiriq tekshiruvi, guruh progressi) |
+| 10. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
+| Keyin |  `GET /me/stats`, `GET/PATCH /me/notifications` |
 
 Frontendda hozir yo'q, qo'shilishi kerak bo'lgan sahifalar: guruh tanlash,
 invoice/to'lov, yakuniy imtihon, sertifikatlar, "Kurslarim"da "o'tolmadingiz"

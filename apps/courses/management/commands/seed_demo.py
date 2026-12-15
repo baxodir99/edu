@@ -21,6 +21,7 @@ from django.db import transaction
 
 from apps.accounts.models import Role, User
 from apps.admissions import demo as admissions_demo
+from apps.learning import demo as learning_demo
 from apps.admissions.models import Application
 from apps.courses.models import (
     AssignmentPart, Course, CourseAccess, Difficulty, Exam, ExamOption, ExamQuestion, Lesson,
@@ -222,6 +223,7 @@ class Command(BaseCommand):
             ))
             admin = User.objects.filter(is_superuser=True).first()
             groups, candidates = admissions_demo.seed(courses, admin)
+            learning_demo.seed()
         self.stdout.write(self.style.SUCCESS(
             f"Tayyor: {Course.objects.count()} kurs, {Module.objects.count()} bo'lim, "
             f"{Lesson.objects.count()} dars, {ExamQuestion.objects.count()} test savoli. "

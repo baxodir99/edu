@@ -61,7 +61,7 @@ Namuna mentorlar (`seed_demo`): `998900000011–13`, parol `Mentor#2026`; namuna
 | 5. Kontent (spets bo'yicha) | ✅ 2026-12-14 — branch `phase-5-content`, `main` ga 970c416; 123 test, qamrov 98% |
 | 6. Guruh va qabul | ✅ 2026-12-14 — branch `phase-6-groups`, `main` ga f859122; 142 test, qamrov 98% |
 | 7a. O'qish: zanjir, material, progress | ✅ 2026-12-14 — branch `phase-7a-learning`, `main` ga 7957842; 160 test, qamrov 98% |
-| 7b. Kichik test, topshiriq, bo'lim testi, qayta ko'rish sikli | ⏳ |
+| 7b. Kichik test, topshiriq, bo'lim testi, qayta ko'rish sikli | 🔄 2026-12-14 — branch `phase-7b-assessment`; 174 test, qamrov 98%. Commit qilinmagan |
 | 8. Zoom | keyinroq (API yo'q — admin havolani qo'lda qo'yadi) |
 | 9. Admin API `/api/admin/v1` | ⏳ (frontendini boshqa odam yozadi) |
 | 10. Sertifikat · 11. Infra | ⏳ |
@@ -121,8 +121,16 @@ Commit/push — faqat foydalanuvchi aytganda.
   `learning/services/progress.recompute()`. Bazada faqat iz: `LessonProgress` (`opened_at` — qayta
   yopilmaslik, `completed_at` — bajarilgan qoladi, video/PDF/slayd hisoblagichlari, `read_at`).
   Yangi dars turi yoki shart qo'shilsa — `is_done()` ga.
-- 7b uchun ilgaklar: `_quiz_done`, `_task_done`, `_exam_state` (hozir False / available) — shu
-  funksiyalar to'ldiriladi, zanjir kodiga tegilmaydi.
+- Baholash amallari — `learning/services/assessments.py`; holat — `progress.exam_state()` (urinishlar
+  tarixidan: passed / failed (guruh tugagan) / review (sikl tugagan, bo'lim qayta ko'rilmagan) /
+  available / locked). Sikl raqami `ExamAttempt.cycle` da; alohida jadval yo'q.
+- Sikl tugaganda `assessments.reset_module()` — faqat video/matn/PDF/slayd progressini nollaydi
+  (`opened_at` qoladi). Guruh tugagach nollanmaydi.
+- Vaqti o'tgan urinish Celery'siz yopiladi: `recompute()` boshida `close_overdue()` (+10 s GRACE).
+- camelCase parser UUID kalitlarni buzadi ("80623e32" → "80623e_32") — `JSON_CAMEL_CASE.ignore_fields`
+  da `answers`, `ratings`, `comments`. Yangi UUID-kalitli lug'at maydoni qo'shilsa — shu ro'yxatga.
+- `Response(None)` bo'sh tana beradi — JSON `null` uchun `learning/api/views._maybe()`.
+- `newD` vaqtni epoch ms kutadi: `deadline`, `submittedAt` (`assessments.ms()`); qolgan joylarda ISO.
 - Material kiritilmagan dars zanjirni TO'SMAYDI (kontent xatosi nomzodni to'xtatmasin); bankda faol
   savoli yo'q bo'lim testi ham to'smaydi.
 - Video: `_add_watched` — oshish real vaqt bilan cheklangan (+2 s, birinchi so'rov 15 s), ortig'i qirqiladi.
@@ -166,3 +174,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-14 | Dizayner spetsifikatsiyasi (`../EduFlow-backend-spec.md`) o'rganildi, farqlar foydalanuvchi bilan kelishildi (yuqorida). 5-bosqich (`phase-5-content`): xato formati spets bo'yicha; 7 dars turi + materiallar (matn/PDF/slaydlar/jonli/video/kichik test/topshiriq), bo'lim testi bank (qiyinlik, faol, aralashtirish, qaytib bo'lmaslik; standart 70%/30 daq); narx guruhdan kursga; o'rinlar soni majburiy; admin (turiga qarab material, Trix muharriri); `seed_demo` 7 tur bilan (PDF/slaydlar Pillow'da) |
 | 2026-12-14 | 5-bosqich `main` ga (970c416), push. 6-bosqich (`phase-6-groups`): foydalanuvchi bilan aniqlandi — guruhda bir nechta mentor; jonli dars guruhda 1 marta, mentor/admin "O'tkazildi" bosadi, qatnashmasa ham keyingisi ochiladi, yozuv ixtiyoriy; bo'lim sanalari yo'q (1-bo'lim `starts_on` da). Qilindi: `CourseGroup.mentors`, `learning.LiveSession` + signals + admin (ro'yxat amallari, sahifada "O'tkazildi"), `Application.approved_at/closed_reason`, `POST /applications/{id}/reinvoice`, `canReinvoice`, "joy ochildi" SMS admin saqlaganda; `seed_demo` ga davom etayotgan guruh (to'lgan, jonli darslar). Brauzerda tekshirildi: admin'da o'rin qo'shilsa SMS → API'da `canReinvoice` → qayta invoice, eski `cancelled` tarixda |
 | 2026-12-14 | 6-bosqich `main` ga (f859122), push. 7-bosqich qarorlari: TASK — yuborsa yetarli; QUIZ — o'tish foizi (standart 70%); qayta ko'rish sikli — video/matn/PDF/slaydlar; ikkiga bo'lindi. 7a (`phase-7a-learning`): `LessonProgress`, `services/progress.py` (recompute, video himoyasi, complete, material), 5 endpoint (`/enrollments`, `…/enrollment`, `…/progress`, `…/complete`, `…/material`), admin'da o'qish sahifasida progress. Jonli serverda tekshirildi: video 9999 → 15, yopiq dars 422, jonli dars havolasi orqada qolganga ham ochiq |
+| 2026-12-14 | 7a `main` ga (7957842), push. 7b (`phase-7b-assessment`): `LessonQuiz.pass_score` (70); `QuizSubmission`, `TaskSubmission`/`TaskAnswer`, `ExamAttempt`/`ExamAnswer`; `services/assessments.py`; 9 endpoint (check, submission, quizzes/…/access/attempts/attempt/result, attempts/…/answers, submit); admin: topshiriqni qabul qilish/qaytarish, test urinishlari, kichik test javoblari; `seed_demo` — davom etayotgan guruhda 1-bo'lim o'tilgan, topshiriq tekshirishga, bitta yiqilgan urinish. Jonli serverda: 10 savol, `isCorrect` yo'q, `ANSWER_LOCKED`, natija |

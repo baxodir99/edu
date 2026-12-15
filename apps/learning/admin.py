@@ -92,3 +92,153 @@ class LiveSessionAdmin(ModelAdmin):
         if live.mark_held(session, request.user):
             self.message_user(request, "O'tkazildi deb belgilandi.", messages.SUCCESS)
         return redirect(request.META.get("HTTP_REFERER") or "..")
+
+
+# ---------------------------------------------------------------- 7b: baholash
+
+from django import forms  # noqa: E402
+from unfold.widgets import UnfoldAdminSelectWidget  # noqa: E402
+
+from .models import ExamAnswer, ExamAttempt, QuizSubmission, TaskAnswer, TaskStatus, TaskSubmission  # noqa: E402
+from .services import assessments  # noqa: E402
+
+REVIEW_CHOICES = [("", "— o'zgartirmaslik —"), ("accept", "Qabul qilish"), ("return", "Qaytarish (izoh bilan)")]
+
+
+class TaskReviewForm(forms.ModelForm):
+    decision = forms.ChoiceField(label="Qaror", choices=REVIEW_CHOICES, required=False,
+                                 widget=UnfoldAdminSelectWidget)
+
+    class Meta:
+        model = TaskSubmission
+        fields = ("mentor_comment",)
+
+    def clean(self):
+        data = super().clean()
+        if data.get("decision") == "return" and not (data.get("mentor_comment") or "").strip():
+            self.add_error("mentor_comment", "Qaytarishda izoh yozing — nomzod nimani tuzatishini bilsin.")
+        return data
+
+
+class TaskAnswerInline(TabularInline):
+    model = TaskAnswer
+    extra = 0
+    can_delete = False
+    fields = ("part", "level", "expert", "comment")
+    readonly_fields = fields
+    verbose_name_plural = "qismlar"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="ekspert")
+    def expert(self, obj):
+        return obj.part.expert_level
+
+
+@admin.register(TaskSubmission)
+class TaskSubmissionAdmin(ModelAdmin):
+    """Topshiriq javoblari: mentor/admin qabul qiladi yoki izoh bilan qaytaradi."""
+
+    form = TaskReviewForm
+    inlines = [TaskAnswerInline]
+    list_display = ("candidate", "lesson_title", "group", "status", "submitted_at", "reviewed_at")
+    list_filter = ("status", "enrollment__group", "enrollment__course")
+    search_fields = ("enrollment__user__full_name", "enrollment__user__phone", "lesson__title")
+    list_select_related = ("enrollment__user", "enrollment__group", "lesson")
+    readonly_fields = ("enrollment", "lesson", "status", "text", "submitted_at", "reviewed_by", "reviewed_at")
+    fieldsets = (
+        (None, {"fields": ("enrollment", "lesson", "status", "submitted_at", "text")}),
+        ("Tekshiruv", {"fields": ("decision", "mentor_comment", "reviewed_by", "reviewed_at")}),
+    )
+    actions = ["accept_selected"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="nomzod", ordering="enrollment__user__full_name")
+    def candidate(self, obj):
+        return obj.enrollment.user.full_name
+
+    @admin.display(description="dars")
+    def lesson_title(self, obj):
+        return obj.lesson.title
+
+    @admin.display(description="guruh")
+    def group(self, obj):
+        return obj.enrollment.group or "—"
+
+    def save_model(self, request, obj, form, change):
+        decision = form.cleaned_data.get("decision")
+        if decision:
+            assessments.review_task(obj, request.user, decision == "accept", form.cleaned_data["mentor_comment"])
+
+    @action(description="Tanlanganlarni qabul qilish")
+    def accept_selected(self, request, queryset):
+        done = 0
+        for submission in queryset.exclude(status=TaskStatus.ACCEPTED):
+            assessments.review_task(submission, request.user, True)
+            done += 1
+        self.message_user(request, f"Qabul qilindi: {done}.", messages.SUCCESS)
+
+
+@admin.register(QuizSubmission)
+class QuizSubmissionAdmin(ModelAdmin):
+    list_display = ("candidate", "lesson", "score", "passed", "created_at")
+    list_filter = ("passed", "enrollment__group")
+    search_fields = ("enrollment__user__full_name", "enrollment__user__phone")
+    list_select_related = ("enrollment__user", "lesson")
+    readonly_fields = ("enrollment", "lesson", "correct", "total", "score", "passed", "wrong_question_ids",
+                       "answers", "created_at")
+    fields = readonly_fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="nomzod", ordering="enrollment__user__full_name")
+    def candidate(self, obj):
+        return obj.enrollment.user.full_name
+
+
+class ExamAnswerInline(TabularInline):
+    model = ExamAnswer
+    extra = 0
+    can_delete = False
+    fields = ("question", "option", "correct", "answered_at")
+    readonly_fields = fields
+    verbose_name_plural = "javoblar"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="to'g'ri", boolean=True)
+    def correct(self, obj):
+        return obj.option.is_correct
+
+
+@admin.register(ExamAttempt)
+class ExamAttemptAdmin(ModelAdmin):
+    inlines = [ExamAnswerInline]
+    list_display = ("candidate", "exam", "cycle", "score", "passed", "started_at", "submitted_at", "auto_submitted")
+    list_filter = ("passed", "cycle", "enrollment__group")
+    search_fields = ("enrollment__user__full_name", "enrollment__user__phone")
+    list_select_related = ("enrollment__user", "exam__module")
+    readonly_fields = ("enrollment", "exam", "cycle", "started_at", "deadline", "submitted_at", "auto_submitted",
+                       "correct", "total", "score", "passed")
+    fields = readonly_fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="nomzod", ordering="enrollment__user__full_name")
+    def candidate(self, obj):
+        return obj.enrollment.user.full_name

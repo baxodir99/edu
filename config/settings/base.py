@@ -115,6 +115,13 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
 }
 
+# Kalitlari UUID bo'lgan lug'atlar (savolId → javob, qismId → daraja) snake_case'ga aylantirilmasin:
+# aks holda "80623e32-…" → "80623e_32-…" bo'lib buziladi.
+JSON_CAMEL_CASE = {
+    "JSON_UNDERSCOREIZE": {"no_underscore_before_number": False, "ignore_fields": ("answers", "ratings", "comments"),
+                           "ignore_keys": None},
+}
+
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),

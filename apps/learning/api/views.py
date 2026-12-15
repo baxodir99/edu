@@ -86,3 +86,120 @@ class MaterialView(APIView):
         enrollment = service.find_enrollment(request.user, course_id)
         snap, row = service.material_row(enrollment, lesson_id)
         return Response(s.material_body(request, snap, row))
+
+
+# ---------------------------------------------------------------- 7b: baholash
+
+from django.http import HttpResponse  # noqa: E402
+
+from ..services import assessments  # noqa: E402
+
+
+def _maybe(body):
+    """DRF `Response(None)` bo'sh tana qaytaradi — frontend JSON `null` kutadi."""
+    return Response(body) if body is not None else HttpResponse(b"null", content_type="application/json")
+
+Any = inline_serializer("AnyBody", {"data": serializers.DictField()})
+
+
+class CheckView(APIView):
+    """Kichik test (QUIZ)."""
+
+    @extend_schema(tags=["learning"], responses=Any, summary="Kichik test savollari (javobsiz)")
+    def get(self, request, course_id, lesson_id):
+        enrollment = service.find_enrollment(request.user, course_id)
+        return Response(assessments.quiz_view(enrollment, lesson_id))
+
+    @extend_schema(tags=["learning"], request=s.AnswersInput, responses=Any,
+                   summary="Kichik testni topshirish → natija + Enrollment")
+    def post(self, request, course_id, lesson_id):
+        enrollment = service.find_enrollment(request.user, course_id)
+        answers = request.data.get("answers") if isinstance(request.data, dict) else None
+        submission, quiz = assessments.submit_quiz(enrollment, lesson_id, answers)
+        body = assessments.quiz_result(submission, quiz)
+        body["enrollment"] = s.enrollment_body(service.recompute(enrollment))
+        return Response(body)
+
+
+class SubmissionView(APIView):
+    """Topshiriq (TASK)."""
+
+    @extend_schema(tags=["learning"], responses=Any, summary="Topshiriq javobim (yo'q bo'lsa null)")
+    def get(self, request, course_id, lesson_id):
+        enrollment = service.find_enrollment(request.user, course_id)
+        task, submission = assessments.task_view(enrollment, lesson_id)
+        return _maybe(assessments.submission_body(submission, task) if submission else None)
+
+    @extend_schema(tags=["learning"], request=s.TaskInput, responses=Any,
+                   summary="Topshiriqni yuborish → ekspert bahosi bilan + Enrollment")
+    def post(self, request, course_id, lesson_id):
+        data = s.TaskInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        enrollment = service.find_enrollment(request.user, course_id)
+        # camelCase parser qism UUID kalitlariga tegmaydi
+        submission, task = assessments.submit_task(enrollment, lesson_id, request.data.get("ratings"),
+                                                   request.data.get("comments"), data.validated_data.get("text", ""))
+        return Response({"submission": assessments.submission_body(submission, task),
+                         "enrollment": s.enrollment_body(service.recompute(enrollment))},
+                        status=status.HTTP_201_CREATED)
+
+
+def _exam(request, course_id, quiz_id):
+    enrollment = service.find_enrollment(request.user, course_id)
+    snap = service.recompute(enrollment)
+    return enrollment, assessments.exam_of(snap, quiz_id)
+
+
+class QuizView(APIView):
+    @extend_schema(tags=["learning"], responses=Any, summary="Bo'lim testi (joriy urinish savollari, javobsiz)")
+    def get(self, request, course_id, quiz_id):
+        _, state = _exam(request, course_id, quiz_id)
+        attempt = assessments.attempt_body(state.open_attempt) if state.open_attempt else None
+        return Response(s.quiz_body(state, attempt))
+
+
+class QuizAccessView(APIView):
+    @extend_schema(tags=["learning"], responses=Any, summary="Testni boshlash mumkinmi")
+    def get(self, request, course_id, quiz_id):
+        _, state = _exam(request, course_id, quiz_id)
+        return Response(assessments.access(state))
+
+
+class AttemptsView(APIView):
+    @extend_schema(tags=["learning"], request=None, responses=Any,
+                   summary="Urinishni boshlash (ochiq urinish bo'lsa — o'sha)")
+    def post(self, request, course_id, quiz_id):
+        enrollment = service.find_enrollment(request.user, course_id)
+        attempt = assessments.start_attempt(enrollment, quiz_id)
+        return Response(assessments.attempt_body(attempt), status=status.HTTP_201_CREATED)
+
+
+class CurrentAttemptView(APIView):
+    @extend_schema(tags=["learning"], responses=Any, summary="Joriy urinish (yo'q bo'lsa null)")
+    def get(self, request, course_id, quiz_id):
+        _, state = _exam(request, course_id, quiz_id)
+        return _maybe(assessments.attempt_body(state.open_attempt) if state.open_attempt else None)
+
+
+class AnswerView(APIView):
+    @extend_schema(tags=["learning"], request=s.OptionInput, responses=Any, summary="Savolga javob")
+    def put(self, request, attempt_id, question_id):
+        data = s.OptionInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        attempt = assessments.answer(request.user, attempt_id, question_id, data.validated_data["option_id"])
+        return Response(assessments.attempt_body(attempt))
+
+
+class SubmitView(APIView):
+    @extend_schema(tags=["learning"], request=None, responses=Any, summary="Urinishni topshirish → natija")
+    def post(self, request, attempt_id):
+        attempt = assessments.submit(request.user, attempt_id)
+        return Response(assessments.result_body(attempt, attempt.enrollment))
+
+
+class ResultView(APIView):
+    @extend_schema(tags=["learning"], responses=Any, summary="Oxirgi natija (yo'q bo'lsa null)")
+    def get(self, request, course_id, quiz_id):
+        enrollment, state = _exam(request, course_id, quiz_id)
+        attempt = assessments.last_attempt(enrollment, state.exam.pk)
+        return _maybe(assessments.result_body(attempt, enrollment) if attempt else None)

@@ -10,8 +10,10 @@ Qoidalar (foydalanuvchi qarorlari, 2026-12-14):
 - bir marta ochilgan dars qayta yopilmaydi (`opened_at`), bajarilgani bajarilgan bo'lib qoladi
   (`completed_at`) — kurs o'rtasida o'zgartirilsa ham nomzod orqaga tushmaydi.
 
-Kichik test (QUIZ), topshiriq (TASK) va bo'lim testi — 7b-bosqichda (`_quiz_done`, `_task_done`,
-`_exam_state`). Hozircha ular bajarilmagan / o'tilmagan.
+- kichik test (QUIZ) — o'tish balidan yuqori natija; topshiriq (TASK) — javob yuborilgan (mentorni kutmaydi);
+- bo'lim testi: siklda `exam.attempts` ta urinish; tugasa bo'lim videolari/matn/PDF/slaydlari nollanadi
+  (`assessments.reset_module`), qayta ko'rilgach yangi sikl. Guruh tugagach (`ends_on`) qayta ochilmaydi —
+  o'tilmagan test `failed`, o'qish `suspended` ("o'tolmadingiz").
 """
 import math
 from dataclasses import dataclass, field
@@ -25,7 +27,9 @@ from apps.common.exceptions import ApiError
 from apps.common.utils import is_uuid
 from apps.courses.models import Lesson, LessonType, Module
 
-from ..models import Enrollment, EnrollmentStatus, LessonProgress, LiveSession
+from ..models import (
+    Enrollment, EnrollmentStatus, ExamAttempt, LessonProgress, LiveSession, QuizSubmission, TaskSubmission,
+)
 
 LOCKED, CURRENT, COMPLETED = "locked", "current", "completed"
 TIME_TOLERANCE = 2          # soniya: video so'rovlari orasidagi chidamlilik (spets 5.4)
@@ -74,15 +78,7 @@ def _material(lesson, name):
         return None
 
 
-def _quiz_done(enrollment, lesson):
-    return False    # 7b: o'tish foizidan yuqori natija
-
-
-def _task_done(enrollment, lesson):
-    return False    # 7b: har qismga javob yuborilgan
-
-
-def is_done(enrollment, lesson, progress, held):
+def is_done(enrollment, lesson, progress, ctx):
     """Dars sharti bajarilganmi (spets 5.3 jadvali, foydalanuvchi qarorlari bilan).
 
     Material kiritilmagan bo'lsa dars to'smaydi — kontent xatosi nomzodlarni to'xtatmasin.
@@ -99,35 +95,73 @@ def is_done(enrollment, lesson, progress, held):
         video = _material(lesson, "video")
         return video is None or progress.watched_seconds >= required_seconds(video)
     if kind == LessonType.ZOOM:
-        return enrollment.group_id is None or lesson.pk in held
+        return enrollment.group_id is None or lesson.pk in ctx.held
     if kind == LessonType.QUIZ:
-        return _quiz_done(enrollment, lesson)
+        return lesson.pk in ctx.quiz_passed
     if kind == LessonType.TASK:
-        return _task_done(enrollment, lesson)
+        return lesson.pk in ctx.task_sent
     return False
+
+
+AVAILABLE, PASSED, FAILED, REVIEW = "available", "passed", "failed", "review"
 
 
 @dataclass
 class ExamState:
     exam: object
     module_id: object
-    status: str = LOCKED            # locked | available | passed | failed
-    attempts_used: int = 0
+    status: str = LOCKED            # locked | available | review | passed | failed
+    cycle: int = 1                  # keyingi/joriy urinish sikli
+    attempts_used: int = 0          # shu siklda topshirilgan
     best_score: int | None = None
+    open_attempt: object = None
 
     @property
     def passed(self):
-        return self.status == "passed"
+        return self.status == PASSED
+
+    @property
+    def attempts_left(self):
+        return max(self.exam.attempts - self.attempts_used, 0)
 
 
-def _exam_state(enrollment, module, module_ready):
-    """Bo'lim testi holati. Bankda faol savol bo'lmasa test zanjirni to'smaydi (None)."""
+def exam_state(exam, attempts, module_ready, ended):
+    """Bo'lim testi holati urinishlar tarixidan.
+
+    - o'tgan urinish bor → passed;
+    - guruh tugagan → failed (qayta ochilmaydi);
+    - siklda urinishlar tugagan: bo'lim qayta ko'rilmagan → review, ko'rilgan → yangi sikl (available);
+    - bo'lim darslari tugamagan → locked.
+    """
+    state = ExamState(exam=exam, module_id=exam.module_id)
+    done = [a for a in attempts if a.submitted_at]
+    state.open_attempt = next((a for a in attempts if a.submitted_at is None), None)
+    state.best_score = max((a.score for a in done), default=None)
+    cycle = max((a.cycle for a in attempts), default=1)
+    used = sum(1 for a in done if a.cycle == cycle)
+    spent = used >= exam.attempts and state.open_attempt is None
+    state.cycle, state.attempts_used = cycle, used
+    if any(a.passed for a in done):
+        state.status = PASSED
+    elif ended:
+        state.status = FAILED
+    elif state.open_attempt:
+        state.status = AVAILABLE
+    elif not module_ready:
+        state.status = REVIEW if spent else LOCKED
+    elif spent:                     # qayta ko'rildi — yangi sikl
+        state.status, state.cycle, state.attempts_used = AVAILABLE, cycle + 1, 0
+    else:
+        state.status = AVAILABLE
+    return state
+
+
+def _exam_state(snap, module, module_ready):
+    """Bankda faol savol bo'lmasa test zanjirni to'smaydi (None)."""
     exam = getattr(module, "exam", None) if module.active_questions else None
     if exam is None:
         return None
-    state = ExamState(exam=exam, module_id=module.pk)
-    state.status = "available" if module_ready else LOCKED      # 7b: urinishlar, passed/failed
-    return state
+    return exam_state(exam, snap.attempts.get(exam.pk, []), module_ready, snap.ended)
 
 
 @dataclass
@@ -143,9 +177,19 @@ class Row:
 class Snapshot:
     enrollment: object
     started: bool
+    ended: bool = False
     rows: list = field(default_factory=list)
     exams: list = field(default_factory=list)
     held: set = field(default_factory=set)
+    quiz_passed: set = field(default_factory=set)
+    task_sent: set = field(default_factory=set)
+    attempts: dict = field(default_factory=dict)
+
+    def exam(self, exam_id):
+        for state in self.exams:
+            if str(state.exam.pk) == str(exam_id):
+                return state
+        return None
 
     def row(self, lesson_id):
         if is_uuid(lesson_id):
@@ -170,13 +214,27 @@ def started(enrollment):
     return group is None or timezone.localdate() >= group.starts_on
 
 
+def ended(enrollment):
+    """Guruh tugadimi (tekin kursda — hech qachon)."""
+    group = enrollment.group
+    return group is not None and timezone.localdate() > group.ends_on
+
+
 def recompute(enrollment):
     """Darslar va bo'lim testlari holatini hisoblaydi; yangi ochilgan/bajarilganlarni yozadi."""
+    from . import assessments
+
+    assessments.close_overdue(enrollment)       # vaqti tugagan urinishlar (Celery yo'q — o'qishda yopiladi)
     now = timezone.now()
-    snap = Snapshot(enrollment=enrollment, started=started(enrollment))
+    snap = Snapshot(enrollment=enrollment, started=started(enrollment), ended=ended(enrollment))
     if enrollment.group_id:
         snap.held = set(LiveSession.objects.filter(group_id=enrollment.group_id, held_at__isnull=False)
                         .values_list("lesson_id", flat=True))
+    snap.quiz_passed = set(QuizSubmission.objects.filter(enrollment=enrollment, passed=True)
+                           .values_list("lesson_id", flat=True))
+    snap.task_sent = set(TaskSubmission.objects.filter(enrollment=enrollment).values_list("lesson_id", flat=True))
+    for attempt in ExamAttempt.objects.filter(enrollment=enrollment).order_by("started_at"):
+        snap.attempts.setdefault(attempt.exam_id, []).append(attempt)
     saved = {p.lesson_id: p for p in enrollment.progress.all()}
     dirty = []
     module_open = snap.started
@@ -185,7 +243,7 @@ def recompute(enrollment):
         for lesson in module.lessons.all():
             progress = saved.get(lesson.pk) or LessonProgress(enrollment=enrollment, lesson=lesson)
             changed = False
-            done = progress.completed_at is not None or is_done(enrollment, lesson, progress, snap.held)
+            done = progress.completed_at is not None or is_done(enrollment, lesson, progress, snap)
             if done and progress.completed_at is None:
                 progress.completed_at, changed = now, True
             if done:
@@ -202,7 +260,7 @@ def recompute(enrollment):
             snap.rows.append(Row(lesson=lesson, module=module, progress=progress, state=state, done=done))
             previous_done = done
             module_done = module_done and done
-        exam = _exam_state(enrollment, module, module_open and module_done)
+        exam = _exam_state(snap, module, module_open and module_done)
         if exam:
             snap.exams.append(exam)
         module_open = module_open and module_done and (exam is None or exam.passed)
@@ -221,10 +279,20 @@ def _save(dirty):
 
 
 def _update_status(snap):
+    """active → completed (hammasi bajarildi va testlar o'tildi) yoki suspended (guruh tugadi, o'tolmadi).
+    Bir marta completed bo'lgan qaytmaydi."""
     enrollment = snap.enrollment
     finished = bool(snap.rows) and all(row.done for row in snap.rows) and all(e.passed for e in snap.exams)
-    if finished and enrollment.status == EnrollmentStatus.ACTIVE:
+    if enrollment.status == EnrollmentStatus.COMPLETED:
+        return
+    before = enrollment.status
+    if finished:
         enrollment.status, enrollment.completed_at = EnrollmentStatus.COMPLETED, timezone.now()
+    elif snap.ended:
+        enrollment.status = EnrollmentStatus.SUSPENDED
+    else:
+        enrollment.status = EnrollmentStatus.ACTIVE
+    if enrollment.status != before:
         enrollment.save(update_fields=["status", "completed_at", "updated_at"])
 
 

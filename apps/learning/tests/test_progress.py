@@ -107,7 +107,9 @@ class ChainTests(TestCase):
         self.assertEqual((body["started"], body["progress"], body["status"]), (True, 0, "active"))
         self.assertEqual(body["group"]["mentors"], [self.mentor.full_name])
         self.assertEqual(body["exams"], [{"examId": str(self.exam.pk), "moduleId": str(self.exam.module_id),
-                                          "status": "locked", "attemptsUsed": 0, "bestScore": None}])
+                                          "status": "locked", "attemptsUsed": 0, "attemptsAllowed": 3,
+                                          "attemptsLeft": 3, "cycle": 1, "bestScore": None,
+                                          "inProgress": False}])
 
     def test_yopiq_darsga_progress_va_material_yoq(self):
         res = self.progress("pdf", pagesViewed=1)

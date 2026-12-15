@@ -9,4 +9,13 @@ urlpatterns = [
     path("courses/<str:course_id>/lessons/<str:lesson_id>/progress", views.ProgressView.as_view()),
     path("courses/<str:course_id>/lessons/<str:lesson_id>/complete", views.CompleteView.as_view()),
     path("courses/<str:course_id>/lessons/<str:lesson_id>/material", views.MaterialView.as_view()),
+    path("courses/<str:course_id>/lessons/<str:lesson_id>/check", views.CheckView.as_view()),
+    path("courses/<str:course_id>/lessons/<str:lesson_id>/submission", views.SubmissionView.as_view()),
+    path("courses/<str:course_id>/quizzes/<str:quiz_id>", views.QuizView.as_view()),
+    path("courses/<str:course_id>/quizzes/<str:quiz_id>/access", views.QuizAccessView.as_view()),
+    path("courses/<str:course_id>/quizzes/<str:quiz_id>/attempts", views.AttemptsView.as_view()),
+    path("courses/<str:course_id>/quizzes/<str:quiz_id>/attempt", views.CurrentAttemptView.as_view()),
+    path("courses/<str:course_id>/quizzes/<str:quiz_id>/result", views.ResultView.as_view()),
+    path("attempts/<str:attempt_id>/answers/<str:question_id>", views.AnswerView.as_view()),
+    path("attempts/<str:attempt_id>/submit", views.SubmitView.as_view()),
 ]
