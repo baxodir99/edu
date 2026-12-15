@@ -73,7 +73,7 @@ Namuna mentorlar (`seed_demo`): `998900000011–13` / `mentor11–13@edu.test`, 
 | 7b. Kichik test, topshiriq, bo'lim testi, qayta ko'rish sikli | ✅ 2026-12-15 — branch `phase-7b-assessment`, `main` ga 495ccce; 174 test, qamrov 98% |
 | 8. Zoom qatnashuvi | 9a ichida (Zoom API yo'q — havola va qatnashuvni mentor qo'yadi) |
 | 9a. Admin API: kirish, rollar + mentorlik, jurnal, bosh sahifa, arizalar, guruhlar (+Excel), talabalar (+SMS, guruh almashtirish, qo'shimcha urinish), topshiriqlar, Zoom dars + qatnashuv | ✅ 2026-12-15 — branch `phase-9a-admin-api`, `main` ga c7e7cec; 225 test, qamrov 97%. Dizayn (admin panel artifact) bo'yicha qayta ko'rildi |
-| 9b. Muhokama: guruh chati (bitta guruhga bitta), mentor javobi, moderatsiya; tugab sertifikat berilgach yopiladi | 🔄 2026-12-15 — branch `phase-9b-discussions`; 246 test, qamrov 98%. Commit qilinmagan |
+| 9b. Muhokama: guruh chati (bitta guruhga bitta), mentor javobi, moderatsiya; tugab sertifikat berilgach yopiladi | ✅ 2026-12-15 — branch `phase-9b-discussions`, `main` ga 41ffdf8; 246 test, qamrov 98% |
 | 9c. Admin API: kontent (kurs, bo'lim, dars, material, test banki + Excel, modul nazorati statistikasi, fayl yuklash) | ⏳ |
 | 9d. Admin API: foydalanuvchilar, xodimlar/rollar, to'lovlar, sozlamalar; talabalarni Excel'dan (Django admin) | ⏳ |
 | 10. Sertifikat · 11. Infra | ⏳ |
