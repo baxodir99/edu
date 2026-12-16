@@ -1096,6 +1096,50 @@ Standart qiymatlar faqat **yangi** yaratiladigan video/test/bo'lim testiga ta'si
 
 ---
 
+## 9e-bosqich: talabalarni Excel'dan guruhga biriktirish ✅ (2026-12-16)
+
+Admin guruh yaratadi, keyin guruh sahifasida Excel yuklaydi. Ruxsat: `candidates` — shablon `view`, yuklash
+`create` (mentorlik bilan bo'lmaydi). Qoidalar (foydalanuvchi qarori):
+
+- ma'lumot Excel'dagidek olinadi (IIV'ga murojaat yo'q);
+- talaba **to'lovsiz, darhol o'qiydi**: ariza tasdiqlangan + to'langan deb yoziladi, invoice yo'q. Shu guruhga
+  ochiq invoice'i bo'lsa — bekor qilinadi;
+- telefon va JShShIR saytdagi bitta talabaniki bo'lsa — ma'lumoti o'zgarmaydi, faqat guruhga qo'shiladi
+  (`existing`); shu guruhda allaqachon bo'lsa — o'tkazib yuboriladi (`already`);
+- bo'sh o'rindan ko'p bo'lsa ham saqlanadi; joy to'lsa qabul odatdagidek yopiladi (to'lamagan arizalar rad);
+- **xato qator bo'lsa hech narsa saqlanmaydi**;
+- yangi talabaga login va parol SMS va emailda (server `.env`: `CANDIDATE_IMPORT_SMS`, `CANDIDATE_IMPORT_EMAIL`).
+  Xabar yuborilmasa ham import saqlanadi (`notified.failed`).
+
+| So'rov | Izoh |
+|---|---|
+| `GET /groups/{id}/candidates/template` | Excel shablon: "Talabalar" varag'i (faqat sarlavha — shu o'qiladi), "Namuna" varag'i |
+| `POST /groups/{id}/candidates/import?dryRun=true` (multipart `file`) | tekshirish: `{new, existing, already, saved: false}` |
+| `POST /groups/{id}/candidates/import` | `201 {new, existing, already, saved: true, notified: {sms, email, failed}}` |
+
+Xato: `400 VALIDATION_ERROR`, `details: {rows: [{row, message}], new, existing, already}` (`row` — Excel qator
+raqami; `null` — fayl bo'yicha, masalan "Faylda talaba yo'q."). Excel o'qilmasa — `details.fields.file`.
+Bir faylda ko'pi bilan 1000 talaba.
+
+Ustunlar (1-qator sarlavha; registration profiliga o'xshash):
+
+| Ustun | Majburiy | Format |
+|---|---|---|
+| Telefon | ✅ | `998901234567` (9 raqam ham bo'ladi, bo'sh joy/belgilar olib tashlanadi) |
+| JShShIR | ✅ | 14 raqam |
+| Pasport | ✅ | `AB1234567` |
+| Familiya, Ism | ✅ | |
+| Otasining ismi, Tug'ilgan joyi, Pasport bergan idora | | matn |
+| Tug'ilgan sana, Pasport amal qilish muddati | | `KK.OO.YYYY` (yoki Excel sanasi) |
+| Jinsi | | `erkak` / `ayol` |
+| Email | | yangi talabaga xat shu manzilga |
+
+Qator xatolari: majburiy maydon bo'sh, format noto'g'ri, fayl ichida telefon/JShShIR takror, telefon xodimniki,
+telefon yoki JShShIR saytda boshqa odam bilan bog'langan, talaba bu kursning boshqa guruhida o'qigan yoki u yerga
+faol arizasi bor.
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich

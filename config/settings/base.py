@@ -204,6 +204,12 @@ EMAIL_BACKEND = (
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="") or "noreply@localhost"
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
+# Talabalarni Excel'dan guruhga biriktirish: yangi talabaga login va parol yuboriladimi (9e).
+CANDIDATE_IMPORT_SMS = env.bool("CANDIDATE_IMPORT_SMS", default=True)
+CANDIDATE_IMPORT_EMAIL = env.bool("CANDIDATE_IMPORT_EMAIL", default=True)
+# Talaba sayti manzili (xabarlarda), masalan https://edu.ilmiymarkaz.uz
+SITE_URL = env("SITE_URL", default="")
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
