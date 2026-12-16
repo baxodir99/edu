@@ -98,6 +98,8 @@ class LiveSession(BaseModel):
         settings.AUTH_USER_MODEL, verbose_name="belgiladi", on_delete=models.SET_NULL,
         null=True, blank=True, editable=False, related_name="+",
     )
+    reminded_at = models.DateTimeField("eslatma yuborildi", null=True, blank=True, editable=False,
+                                       help_text="Talabalarga eslatma (10c). Vaqt o'zgarsa qayta yuboriladi.")
 
     class Meta:
         verbose_name = "jonli dars (guruhda)"
@@ -111,6 +113,16 @@ class LiveSession(BaseModel):
     @property
     def is_held(self):
         return self.held_at is not None
+
+    def save(self, *args, **kwargs):
+        """Vaqt o'zgarsa (ko'chirilsa) eslatma yangi vaqtga qayta yuboriladi."""
+        if self.reminded_at and not self._state.adding:
+            old = LiveSession.objects.filter(pk=self.pk).values_list("starts_at", flat=True).first()
+            if old != self.starts_at:
+                self.reminded_at = None
+                if kwargs.get("update_fields") is not None:
+                    kwargs["update_fields"] = {*kwargs["update_fields"], "reminded_at"}
+        super().save(*args, **kwargs)
 
 
 class Attendance(BaseModel):

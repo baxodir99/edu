@@ -1089,10 +1089,11 @@ integrationMode}`. Integratsiya kalitlari ko'rsatilmaydi va bu yerdan o'zgartiri
 | `quizPassScore` | 70 | YANGI kichik testda o'tish foizi |
 | `examQuestionCount`, `examTimeLimitMin`, `examAttempts`, `examPassScore` | 25, 30, 3, 70 | YANGI bo'lim testi |
 | `liveLinkBeforeMin` | 0 | Zoom havolasi talabaga boshlanishidan necha daqiqa oldin ochiladi (0 — doim ko'rinadi) |
+| `liveReminderMin` | 60 | jonli dars eslatmasi (sayt + SMS) boshlanishidan necha daqiqa oldin; 0 — yuborilmaydi (10c) |
 | `taskLateHours` | 48 | bosh sahifada topshiriq "kechikkan" hisoblanadigan soat |
 
 Standart qiymatlar faqat **yangi** yaratiladigan video/test/bo'lim testiga ta'sir qiladi — mavjudlari o'zgarmaydi
-(har birini o'zida tahrirlash mumkin). `liveLinkBeforeMin` va `taskLateHours` darhol amal qiladi.
+(har birini o'zida tahrirlash mumkin). `liveLinkBeforeMin`, `liveReminderMin` va `taskLateHours` darhol amal qiladi.
 
 ---
 
@@ -1268,6 +1269,35 @@ status, attemptsUsed, attemptsAllowed, attemptsLeft, extra, cycle, bestScore, in
 `/candidates/{id}/exams` va bosh sahifa `exams` da `final: true`, `sampleScore`. Kurs nashr tekshiruvi (`issues`):
 `final_small_bank`, `final_no_samples` (ogohlantirish).
 
+## 10c-bosqich: bildirishnomalar va profil statistikasi ✅ (2026-12-16)
+
+Foydalanuvchi qarorlari (2026-12-16): sayt ichida doim, ba'zilari SMS/email bilan; **sozlama sahifasi yo'q —
+hammasi majburiy** (kanalni butunlay o'chirish faqat serverda: `.env` `NOTIFY_SMS`, `NOTIFY_EMAIL`).
+
+| Hodisa (`kind`) | Qachon | Sayt | SMS | Email |
+|---|---|---|---|---|
+| `live_reminder` | jonli dars boshlanishidan `liveReminderMin` (60) daqiqa oldin; Zoom havolasi bilan (saytda havola hali yopiq bo'lsa — havolasiz) | ✅ | ✅ | — |
+| `task_reviewed` | mentor topshiriqni qabul qildi / qaytardi (izohi bilan) | ✅ | — | ✅ |
+| `certificate_issued` | admin sertifikat berdi (raqami bilan) | ✅ | ✅ | ✅ |
+
+Jonli dars eslatmasi — cron `send_live_reminders` (har 5 daqiqada); har seansga bir marta, vaqt ko'chirilsa
+yangi vaqtga qayta. Faqat faol o'qishdagilarga.
+
+### Talaba (`/api/v1`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /me/notifications?unread=true&page=1&limit=20` | `{unread, items: [{id, kind, title, body, data, read, readAt, createdAt}], page, limit, total}` — yangilari birinchi |
+| `PATCH /me/notifications` | `{ids: [...]}` yoki `{all: true}` → `{unread}`; ikkalasi ham bo'lmasa `400` |
+| `GET /me/stats` | `{coursesCompleted, hoursLearned, streakDays, activeToday}` (`newD` `ProfileStats`) |
+
+`data` — havola uchun: `live_reminder` → `{courseId, lessonId, startsAt}`, `task_reviewed` → `{courseId, lessonId,
+status}`, `certificate_issued` → `{certificateId, courseId}`. Qo'ng'iroqcha belgisi uchun `unread` dan foydalaning.
+
+Statistika: `coursesCompleted` — o'qishi tugagan kurslar (darslar + testlar + yakuniy imtihon); `hoursLearned` —
+bajarilgan darslar davomiyligi yig'indisi (soat, 0.1 aniqlikda); `streakDays` — ketma-ket faol kunlar (bugun hali
+kirmagan bo'lsa ham kechagacha uzilmaydi).
+
 ---
 
 ## Keyingi bosqichlar (reja)
@@ -1277,7 +1307,7 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| Keyin |  `GET /me/stats`, `GET/PATCH /me/notifications` |
+| 11. Infra | PostgreSQL, Celery (SMS/email fonda), deploy, nginx, cron'lar |
 
 Frontendda hozir yo'q, qo'shilishi kerak bo'lgan sahifalar: guruh tanlash,
 invoice/to'lov, yakuniy imtihon (API — 10b), sertifikatlar, "Kurslarim"da "o'tolmadingiz"

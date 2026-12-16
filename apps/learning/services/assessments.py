@@ -234,6 +234,9 @@ def review_task(submission, reviewer, accept, comment=""):
     submission.mentor_comment = comment.strip()
     submission.reviewed_by, submission.reviewed_at = reviewer, timezone.now()
     submission.save(update_fields=["status", "mentor_comment", "reviewed_by", "reviewed_at", "updated_at"])
+    from apps.notifications.services import notify
+
+    notify.task_reviewed(submission)
     return submission
 
 

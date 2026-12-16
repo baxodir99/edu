@@ -168,6 +168,11 @@ NAVIGATION = [
                 "link": reverse_lazy("admin:certificates_certificate_changelist"),
             },
             {
+                "title": "Bildirishnomalar",
+                "icon": "notifications",
+                "link": reverse_lazy("admin:notifications_notification_changelist"),
+            },
+            {
                 "title": "Topshiriq javoblari",
                 "icon": "rate_review",
                 "link": reverse_lazy("admin:learning_tasksubmission_changelist"),

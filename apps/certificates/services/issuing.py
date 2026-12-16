@@ -120,6 +120,9 @@ def issue(enrollment, actor, issued_on=None):
     certificate = _create(enrollment, actor, issued_on or timezone.localdate())
     render(certificate)
     _decide(enrollment, CertificateDecision.ISSUED, actor)
+    from apps.notifications.services import notify
+
+    notify.certificate_issued(certificate)
     return certificate, None
 
 
