@@ -8,6 +8,8 @@ import io
 from django.db import transaction
 from django.db.models import Avg, Count, Q
 
+from apps.siteconfig.services import config as siteconfig
+
 from ..models import Difficulty, Exam, ExamOption, ExamQuestion
 from .editor import _full_clean, in_use, invalid, next_order
 
@@ -19,7 +21,12 @@ DIFFICULTY_NAMES = {"oson": Difficulty.EASY, "o'rta": Difficulty.MEDIUM, "orta":
 
 
 def save_exam(module, data):
-    exam = getattr(module, "exam", None) or Exam(module=module)
+    exam = getattr(module, "exam", None)
+    if exam is None:                                     # standart — Sozlamalardan
+        config = siteconfig.get()
+        exam = Exam(module=module, question_count=config.exam_question_count,
+                    time_limit_min=config.exam_time_limit_min, attempts=config.exam_attempts,
+                    pass_score=config.exam_pass_score)
     for name in EXAM_FIELDS:
         if name in data:
             setattr(exam, name, data[name])

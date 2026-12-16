@@ -644,8 +644,7 @@ talaba API'si bilan bir xil (camelCase, xato formati, oxirida `/` yo'q). Farqlar
 
 Ikki manba (foydalanuvchi qarori, 2026-12-15):
 
-1. **Rol** — dinamik: admin rol yaratadi va ruxsatlar matritsasini belgilaydi (rollar API — 9c, hozircha
-   Unfold'da "Rollar va ruxsatlar"). Rol adminga yordamchi uchun: masalan, faqat arizalarni ko'radi yoki
+1. **Rol** — dinamik: admin rol yaratadi va ruxsatlar matritsasini belgilaydi (rollar API — 9d, `GET/POST /roles`). Rol adminga yordamchi uchun: masalan, faqat arizalarni ko'radi yoki
    guruhlarni nazorat qiladi. **Rol ruxsati hamma guruhga amal qiladi.** "Super admin" — bosh admin, hammasi.
 2. **Mentorlik — rol emas.** Admin xodimni guruhga mentor qilib biriktiradi (`mentorIds`) — shu guruh unga
    ko'rinadi va u yerda: `groups.view`, `candidates.view`, `tasks.view/update`, `live.view/update`,
@@ -878,7 +877,7 @@ Shikoyat: `{id, reporter, reason, comment, status, createdAt, resolvedBy, resolv
 
 ---
 
-## 9c-bosqich: admin — kurslar, kontent, bo'lim testlari, fayl yuklash 🔄 (2026-12-15)
+## 9c-bosqich: admin — kurslar, kontent, bo'lim testlari, fayl yuklash ✅ (2026-12-15)
 
 Tuzilma: **kurs → bo'lim → dars** (dizayndagi kontent kutubxonasi, versiyalar, "biriktirish usuli" — YO'Q,
 foydalanuvchi qarori). Tahrir darhol hamma guruhga tushadi, shuning uchun talaba ishlatgan narsani buzadigan
@@ -1009,6 +1008,94 @@ yana shuncha urinish (7b qarori).
 
 ---
 
+## 9d-bosqich: admin — foydalanuvchilar, xodimlar va rollar, to'lovlar, sozlamalar ✅ (2026-12-15)
+
+Ruxsat: `staff` — foydalanuvchilar, xodimlar, rollar; `payments` — to'lovlar; `settings` — sozlamalar.
+Xodimni admin o'zi qo'shadi (taklif SMS/2FA yo'q); xodim email kod yoki parol bilan kiradi.
+
+### Foydalanuvchilar (`staff`) — talabalar va xodimlar bir ro'yxatda
+
+| So'rov | Izoh |
+|---|---|
+| `GET /users?kind=candidate\|staff&roleId=&status=active\|blocked&q=&sort=name\|createdAt\|lastLogin&page=&limit=` | `counts {all, candidates, staff, blocked}`; `q` — ism, telefon, email yoki TO'LIQ JShShIR |
+| `GET /users/export` (o'sha filtrlar) | Excel |
+| `GET /users/{id}` | qator + `citizen`, `mentorGroupList`, `enrollmentList`, `permissions`, `recentActions` (so'nggi 10 amal) |
+| `POST /users/{id}/block` `{reason}` | bloklash — barcha sessiyalari darhol bekor |
+| `DELETE /users/{id}/block` | blokdan chiqarish |
+
+Qator: `{id, name, phone, email, kind, role {id, name, locked} | null, superAdmin, active, blockedAt, blockedReason,
+pinfl, mentorGroups, enrollments, lastLogin, createdAt}`. **Shaxsiy ma'lumot niqoblangan**: `pinfl`
+`"3•••••••••••21"`, `citizen.passport` `"AD •••••63"` (to'liq qiymat API'dan chiqmaydi).
+`citizen`: `{lastName, firstName, middleName, birthDate, pinfl, passport, verifiedAt, source: "IIV"} | null`.
+
+Bloklangan foydalanuvchi to'g'ri parol bilan kirsa — `403 ACCOUNT_BLOCKED` ("Akkauntingiz bloklangan…"), talaba
+`/api/v1/auth/login` da ham, xodim `/auth/login` da ham; parol noto'g'ri bo'lsa — odatdagi `INVALID_CREDENTIALS`.
+
+Cheklovlar (`422 NOT_ALLOWED`): o'zini bloklash; oxirgi faol super adminni bloklash yoki rolini olish.
+Super adminni faqat super admin bloklaydi/o'zgartiradi (`403`).
+
+### Xodimlar (`staff`)
+
+| So'rov | Izoh |
+|---|---|
+| `POST /staff` `{fullName, phone, email?, roleId?, password?}` | `201` + profil; email yoki parol majburiy (parolsiz — email kod bilan kiradi) |
+| `PATCH /staff/{id}` `{fullName?, email?, roleId?}` | `roleId: null` — rolsiz (mentorlik qoladi) |
+| `POST /staff/{id}/password` `{password}` | `204`; barcha sessiyalari bekor |
+
+Xatolar: `PHONE_TAKEN` (talaba bo'lsa ham), `EMAIL_TAKEN` (`422`); telefon formati, zaif parol — `400`.
+"Super admin" rolini faqat super admin beradi (`403`).
+
+### Rollar (`staff`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /roles` | `{items: [{id, name, description, locked, staff, permissions: ["applications.view", …]}], resources: [{key, label}], actions: [{key, label}]}` — matritsa uchun |
+| `POST /roles` `{name, description?, permissions[]}` | `201` |
+| `PATCH /roles/{id}` | `permissions` berilsa to'liq almashtiriladi |
+| `DELETE /roles/{id}` | rolda xodim bo'lsa `422 ROLE_IN_USE`, `details.staff` |
+
+"Super admin" (`locked`) o'zgarmaydi/o'chmaydi (`NOT_ALLOWED`); nomi takror — `NAME_TAKEN`; noma'lum ruxsat — `400`.
+
+### To'lovlar (`payments`)
+
+To'lov — billing (birdarcha). Dizayndagi Click/Payme, karta, "qaytarish" — yo'q: pul qaytarilishi
+billing/buxgalteriyada; bizda **`needsAttention`** — bekor qilingan/muddati o'tgan invoice to'langan yoki guruhda
+joy qolmagan (talaba o'qishga yozilmagan). Admin hal qilib, izoh bilan belgilaydi.
+
+| So'rov | Izoh |
+|---|---|
+| `GET /payments?month=YYYY-MM&status=pending\|paid\|expired\|cancelled&needsAttention=true&courseId=&groupId=&q=&sort=createdAt\|paidAt\|amount` | `counts {pending, paid, expired, cancelled, needsAttention}`, `pageTotal`; `month` — shu oyda yaratilgan yoki to'langan; `q` — invoice raqami, ism, telefon, JShShIR |
+| `GET /payments/summary?month=` (standart — joriy oy) | `{month, paid {total, count}, pending {total, count}, closed {count}, needsAttention, byCourse: [{course, total, count}]}` |
+| `GET /payments/export` (o'sha filtrlar) | Excel, oxirida "Jami to'langan" |
+| `GET /payments/{id}` | invoice |
+| `POST /payments/{id}/check` | billing'dan tekshirish (raqami yo'q bo'lsa — billing'da ochadi); billing javob bermasa `503` |
+| `POST /payments/{id}/mark-paid` `{comment}` | qo'lda to'langan (kvitansiya tekshirilgach); allaqachon to'langan — `422 ALREADY_PAID` |
+| `POST /payments/{id}/resolve` `{comment}` | "e'tibor kerak" hal qilindi; muammo yo'q bo'lsa `422 NOT_ALLOWED` |
+
+Invoice: `{id, number, candidate {id, name, phone}, course, group, applicationId, amount, status, createdAt,
+expiresAt, paidAt, paidSource (billing_webhook | billing_check | admin_check | admin:<telefon> | mock), needsAttention, cancelReason,
+lastError, payUrl}`.
+
+### Sozlamalar (`settings`)
+
+`GET /settings` → `{learning: {…}, updatedAt, integrations: [{key, title, connected, mode: mock|real|off}],
+integrationMode}`. Integratsiya kalitlari ko'rsatilmaydi va bu yerdan o'zgartirilmaydi (`.env`).
+
+`PATCH /settings` — `learning` maydonlari (qisman):
+
+| Maydon | Standart | Nima |
+|---|---|---|
+| `videoMinWatchPct` | 95 | YANGI video darsda ko'rish foizi |
+| `quizPassScore` | 70 | YANGI kichik testda o'tish foizi |
+| `examQuestionCount`, `examTimeLimitMin`, `examAttempts`, `examPassScore` | 25, 30, 3, 70 | YANGI bo'lim testi |
+| `liveLinkBeforeMin` | 0 | Zoom havolasi talabaga boshlanishidan necha daqiqa oldin ochiladi (0 — doim ko'rinadi) |
+| `taskLateHours` | 48 | bosh sahifada topshiriq "kechikkan" hisoblanadigan soat |
+
+Standart qiymatlar faqat **yangi** yaratiladigan video/test/bo'lim testiga ta'sir qiladi — mavjudlari o'zgarmaydi
+(har birini o'zida tahrirlash mumkin). `liveLinkBeforeMin` va `taskLateHours` darhol amal qiladi.
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -1016,7 +1103,6 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 9d. Admin API: qolgani | foydalanuvchilar (xodim + talaba, bloklash, eksport), xodimlar va rollar (matritsa), to'lovlar, sozlamalar; talabalarni Excel'dan yuklash (Django admin) |
 | 10. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
 | Keyin |  `GET /me/stats`, `GET/PATCH /me/notifications` |
 

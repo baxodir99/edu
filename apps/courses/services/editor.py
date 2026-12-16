@@ -14,6 +14,7 @@ from django.db.models import Max
 from rest_framework import status
 
 from apps.common.exceptions import ApiError
+from apps.siteconfig.services import config as siteconfig
 from apps.uploads.models import MediaKind
 from apps.uploads.services import files
 
@@ -332,6 +333,8 @@ def _save_slides(lesson, items):
 
 def _save_video(lesson, data):
     video = _material_obj(LessonVideo, lesson)
+    if video._state.adding:                              # standart — Sozlamalardan
+        video.min_watch_pct = siteconfig.get().video_min_watch_pct
     for name in ("source", "url", "duration_sec", "min_watch_pct", "no_seek"):
         if name in data:
             setattr(video, name, data[name])
@@ -385,6 +388,8 @@ def save_quiz(lesson, data):
         _check_quiz_options(n, item.get("kind"), item.get("options") or [])
     with transaction.atomic():
         quiz = _material_obj(LessonQuiz, lesson)
+        if quiz._state.adding:
+            quiz.pass_score = siteconfig.get().quiz_pass_score
         for name in ("instructions", "pass_score", "show_answers", "retake"):
             if name in data:
                 setattr(quiz, name, data[name])

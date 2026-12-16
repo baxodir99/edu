@@ -2,7 +2,8 @@
 from django.urls import path
 
 from . import (
-    applications, auth, candidates, content, courses, dashboard, discussions, exams, groups, live, tasks,
+    applications, auth, candidates, content, courses, dashboard, discussions, exams, groups, live, payments, people,
+    preferences, tasks,
 )
 
 urlpatterns = [
@@ -80,4 +81,23 @@ urlpatterns = [
     path("exams/<str:pk>/questions/import", exams.QuestionImportView.as_view()),
     path("exam-questions/<str:pk>", exams.QuestionDetailView.as_view()),
     path("uploads", content.UploadView.as_view()),
+
+    # 9d: foydalanuvchilar, xodimlar, rollar, to'lovlar, sozlamalar
+    path("users", people.UserListView.as_view()),
+    path("users/export", people.UserExportView.as_view()),
+    path("users/<str:pk>", people.UserDetailView.as_view()),
+    path("users/<str:pk>/block", people.UserBlockView.as_view()),
+    path("staff", people.StaffCreateView.as_view()),
+    path("staff/<str:pk>", people.StaffDetailView.as_view()),
+    path("staff/<str:pk>/password", people.StaffPasswordView.as_view()),
+    path("roles", people.RoleListView.as_view()),
+    path("roles/<str:pk>", people.RoleDetailView.as_view()),
+    path("payments", payments.PaymentListView.as_view()),
+    path("payments/summary", payments.PaymentSummaryView.as_view()),
+    path("payments/export", payments.PaymentExportView.as_view()),
+    path("payments/<str:pk>", payments.PaymentDetailView.as_view()),
+    path("payments/<str:pk>/check", payments.PaymentCheckView.as_view()),
+    path("payments/<str:pk>/mark-paid", payments.PaymentMarkPaidView.as_view()),
+    path("payments/<str:pk>/resolve", payments.PaymentResolveView.as_view()),
+    path("settings", preferences.SettingsView.as_view()),
 ]

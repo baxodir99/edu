@@ -1,6 +1,7 @@
 """Ro'yxatdan o'tish, kirish, parolni tiklash, tokenlar."""
 from django.contrib.auth import authenticate
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework import status
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -18,6 +19,8 @@ LOGIN_WINDOW = 15 * limits.MINUTE
 
 def issue_tokens(user):
     refresh = RefreshToken.for_user(user)
+    user.last_login = timezone.now()                    # admin panel "Oxirgi kirish"
+    user.save(update_fields=["last_login"])
     return {"access": str(refresh.access_token), "refresh": str(refresh)}
 
 
@@ -74,6 +77,14 @@ def _login_scopes(phone, ip):
     return scopes
 
 
+def blocked_error(user, password):
+    """Bloklangan akkaunt: faqat parol to'g'ri bo'lsa aytiladi (aks holda oddiy "noto'g'ri")."""
+    if user is not None and not user.is_active and user.blocked_at and user.check_password(password):
+        return ApiError("account_blocked", "Akkauntingiz bloklangan. Ma'muriyatga murojaat qiling.",
+                        status_code=status.HTTP_403_FORBIDDEN)
+    return None
+
+
 def login(*, phone, password, ip=None):
     scopes = _login_scopes(phone, ip)
     wait = limits.wait(scopes)
@@ -87,6 +98,9 @@ def login(*, phone, password, ip=None):
 
     user = authenticate(phone=phone, password=password)
     # Xodimlar talaba kabinetiga kirmaydi — ular /admin/ dan foydalanadi
+    if user is None and (error := blocked_error(User.objects.filter(phone=phone, kind=Kind.CANDIDATE).first(),
+                                                password)):
+        raise error
     if user is None or user.kind != Kind.CANDIDATE:
         limits.hit(scopes)
         raise ApiError("invalid_credentials", "Telefon raqami yoki parol noto'g'ri.")
