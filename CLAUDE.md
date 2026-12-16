@@ -75,8 +75,8 @@ Namuna mentorlar (`seed_demo`): `998900000011–13` / `mentor11–13@edu.test`, 
 | 9a. Admin API: kirish, rollar + mentorlik, jurnal, bosh sahifa, arizalar, guruhlar (+Excel), talabalar (+SMS, guruh almashtirish, qo'shimcha urinish), topshiriqlar, Zoom dars + qatnashuv | ✅ 2026-12-15 — branch `phase-9a-admin-api`, `main` ga c7e7cec; 225 test, qamrov 97%. Dizayn (admin panel artifact) bo'yicha qayta ko'rildi |
 | 9b. Muhokama: guruh chati (bitta guruhga bitta), mentor javobi, moderatsiya; tugab sertifikat berilgach yopiladi | ✅ 2026-12-15 — branch `phase-9b-discussions`, `main` ga 41ffdf8; 246 test, qamrov 98% |
 | 9c. Admin API: kontent (kurs, bo'lim, dars, material, test banki + Excel, modul nazorati statistikasi, fayl yuklash) | ✅ 2026-12-15 — branch `phase-9c-content`, `main` ga 0e47015; 263 test, qamrov 98% |
-| 9d. Admin API: foydalanuvchilar, xodimlar/rollar, to'lovlar, sozlamalar | ✅ 2026-12-15 — branch `phase-9d-admin`; 275 test, qamrov 98%, jonli serverda tekshirildi |
-| 9e. Talabalarni Excel'dan yuklash (Django admin) | ⏳ ustunlar registration profili bo'yicha — foydalanuvchi bilan aniqlanmoqda |
+| 9d. Admin API: foydalanuvchilar, xodimlar/rollar, to'lovlar, sozlamalar | ✅ 2026-12-15 — branch `phase-9d-admin`, `main` ga 69bd1a0; 275 test, qamrov 98%, jonli serverda tekshirildi |
+| 9e. Talabalarni Excel'dan guruhga biriktirish (admin API, to'lovsiz) | ✅ 2026-12-16 — branch `phase-9e-import`; 282 test, qamrov 98%, jonli serverda tekshirildi |
 | 10. Sertifikat · 11. Infra | ⏳ |
 
 ### Spetsifikatsiyadan farqlar (foydalanuvchi qarorlari, 2026-12-12…14)
@@ -242,6 +242,12 @@ Commit/push — faqat foydalanuvchi aytganda.
   (talaba `material` javobida `joinUrl`, 0 = doim) va `task_late_hours` (bosh sahifa) darhol amal qiladi.
   Yangi sozlama qo'shilsa: model + `config.FIELDS` + `preferences.SettingsInput`.
 - `issue_tokens()` `last_login` ni yozadi (foydalanuvchilar ro'yxatida "oxirgi kirish").
+- **Excel'dan talabalar (9e)** — `admissions/services/importer.py`: `parse` → `plan` (bazaga solishtirish) → `apply`
+  (bitta tranzaksiya) → `notify` (tranzaksiyadan keyin, xatosi importni bekor qilmaydi). Talaba to'lovsiz:
+  `Application` APPROVED + `paid_at`, invoice YO'Q (admin API `_invoice(None)` ni ko'taradi) — shuning uchun
+  `paid_count` ga kiradi va joy to'lsa `close_group()` chaqiriladi. Shablonning birinchi varag'ida faqat
+  sarlavha: namuna qatori u yerda bo'lsa admin unutganda namuna "talaba" yaratilib ketadi (jonli tekshiruvda
+  shunday bo'ldi). SMS/email sinxron (Celery — 11); xabarda ochiq parol — mock rejimda logga chiqadi.
 
 ## Tarix
 
@@ -261,3 +267,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-15 | 9a `main` ga (c7e7cec), push. 9b (`phase-9b-discussions`): `apps/discussions` — `GroupChat` (guruhga bitta, yopiladi), `Message` (javob, mahkamlash, yashirish, yumshoq o'chirish), `MessageReport`; talaba API (`/groups/{id}/chat`, xabarlar kursor bilan, yozish 10/daq, o'chirish, shikoyat); admin API `/discussions` (ro'yxat, javobsiz/shikoyat/yashirilgan filtrlari, mentor javobi, mahkamlash, yashirish, o'chirish — faqat rol, yopish/ochish, shikoyatlar); bosh sahifada `discussions`; Unfold: chatlar, xabarlar, shikoyatlar; seed_demo — davom etayotgan guruh chati. 246 test, qamrov 98% |
 | 2026-12-15 | 9b `main` ga (41ffdf8), push. 9c (`phase-9c-content`): `apps/uploads` (`Media`, `POST /uploads`, tekshiruv: PDF sahifalari, rasm; `cleanup_uploads`); `courses/services/editor.py` (kurs, bo'lim, dars, material 5 tur, kichik test, topshiriq; tartib; talaba izi bo'lsa 409) va `bank.py` (bo'lim testi, savollar, Excel shablon/import, statistika); admin API: `/courses` (+nashr tekshiruvi `issues`), `/mentors`, `/modules`, `/lessons` (+material/quiz/assignment), `/exams` (+savollar, import, statistika). Dizayndan olinmadi: kontent kutubxonasi/versiyalar, 3-urinishdan keyin to'xtatish |
 | 2026-12-15 | 9c `main` ga (0e47015), push. Frontchiga lokal server uchun `edu/backend-local` worktree (`main`). 9d (`phase-9d-admin`): `accounts.User.blocked_at/blocked_reason`, `ACCOUNT_BLOCKED`; `staff/services/people.py` (bloklash, xodim qo'shish/o'zgartirish/parol, rollar; super admin himoyasi); admin API `/users` (+eksport, profil, bloklash), `/staff`, `/roles`, `/payments` (+oy hisoboti, eksport, billing'dan tekshirish, qo'lda to'langan, "e'tibor kerak"ni hal qilish), `/settings`; `apps/siteconfig` (standart qiymatlar, Zoom havolasi vaqti, kechikish soati); Unfold: Sozlamalar. Dizayndan olinmadi: Click/Payme/qaytarish, taklif SMS/2FA |
+| 2026-12-16 | 9d `main` ga (69bd1a0), push; `backend-local` migratsiya qilindi. 9e (`phase-9e-import`) — foydalanuvchi qarorlari: Django admin emas, admin API (guruh ichida); ustunlar registration profiliga o'xshash, Excel'dagidek; to'lovsiz darhol o'qiydi; bor talaba faqat qo'shiladi; o'rindan ko'p bo'lsa ham saqlanadi; yangi talabaga login/parol SMS va email (`CANDIDATE_IMPORT_SMS/EMAIL`, `SITE_URL`). Qilindi: `admissions/services/importer.py`, `GET /groups/{id}/candidates/template`, `POST /groups/{id}/candidates/import` (+`dryRun`) |

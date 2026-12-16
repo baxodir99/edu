@@ -2,8 +2,8 @@
 from django.urls import path
 
 from . import (
-    applications, auth, candidates, content, courses, dashboard, discussions, exams, groups, live, payments, people,
-    preferences, tasks,
+    applications, auth, candidate_import, candidates, content, courses, dashboard, discussions, exams, groups, live,
+    payments, people, preferences, tasks,
 )
 
 urlpatterns = [
@@ -26,6 +26,8 @@ urlpatterns = [
     path("groups", groups.GroupListView.as_view()),
     path("groups/<str:pk>", groups.GroupDetailView.as_view()),
     path("groups/<str:pk>/candidates", groups.GroupCandidatesView.as_view()),
+    path("groups/<str:pk>/candidates/template", candidate_import.CandidateTemplateView.as_view()),
+    path("groups/<str:pk>/candidates/import", candidate_import.CandidateImportView.as_view()),
     path("groups/<str:pk>/progress", groups.GroupProgressView.as_view()),
     path("groups/<str:pk>/progress/export", groups.GroupProgressExportView.as_view()),
 
