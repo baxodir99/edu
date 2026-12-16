@@ -32,7 +32,9 @@ def integrations():
 
 
 def body(config):
-    return {"learning": {name: getattr(config, name) for name in service.FIELDS}, "updated_at": config.updated_at,
+    return {"learning": {name: getattr(config, name) for name in service.LEARNING_FIELDS},
+            "certificate": {name: getattr(config, name) for name in service.CERTIFICATE_FIELDS},
+            "updated_at": config.updated_at,
             "integrations": integrations(), "integration_mode": settings.INTEGRATION_MODE}
 
 
@@ -45,6 +47,10 @@ class SettingsInput(serializers.Serializer):
     exam_pass_score = serializers.IntegerField(min_value=1, max_value=100, required=False)
     live_link_before_min = serializers.IntegerField(min_value=0, max_value=1440, required=False)
     task_late_hours = serializers.IntegerField(min_value=1, required=False)
+    certificate_number_start = serializers.IntegerField(min_value=0, required=False)
+    certificate_register_start = serializers.IntegerField(min_value=0, required=False)
+    certificate_signer_title = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    certificate_signer_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
 
 
 class SettingsView(StaffView):

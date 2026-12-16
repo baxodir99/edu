@@ -5,6 +5,8 @@ from ..models import SiteConfig
 
 KEY = "siteconfig:v1"
 FIELDS = [f.name for f in SiteConfig._meta.fields if f.name not in ("id", "updated_at")]
+CERTIFICATE_FIELDS = [name for name in FIELDS if name.startswith("certificate_")]
+LEARNING_FIELDS = [name for name in FIELDS if name not in CERTIFICATE_FIELDS]
 
 
 def get():

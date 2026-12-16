@@ -21,6 +21,7 @@ from django.db import transaction
 
 from apps.accounts.models import Kind, User
 from apps.admissions import demo as admissions_demo
+from apps.certificates import demo as certificates_demo
 from apps.discussions import demo as discussions_demo
 from apps.learning import demo as learning_demo
 from apps.admissions.models import Application
@@ -226,6 +227,7 @@ class Command(BaseCommand):
             groups, candidates = admissions_demo.seed(courses, admin)
             learning_demo.seed()
             discussions_demo.seed()
+            certificates_demo.seed(admin)
         self.stdout.write(self.style.SUCCESS(
             f"Tayyor: {Course.objects.count()} kurs, {Module.objects.count()} bo'lim, "
             f"{Lesson.objects.count()} dars, {ExamQuestion.objects.count()} test savoli. "

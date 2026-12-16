@@ -76,8 +76,10 @@ Namuna mentorlar (`seed_demo`): `998900000011–13` / `mentor11–13@edu.test`, 
 | 9b. Muhokama: guruh chati (bitta guruhga bitta), mentor javobi, moderatsiya; tugab sertifikat berilgach yopiladi | ✅ 2026-12-15 — branch `phase-9b-discussions`, `main` ga 41ffdf8; 246 test, qamrov 98% |
 | 9c. Admin API: kontent (kurs, bo'lim, dars, material, test banki + Excel, modul nazorati statistikasi, fayl yuklash) | ✅ 2026-12-15 — branch `phase-9c-content`, `main` ga 0e47015; 263 test, qamrov 98% |
 | 9d. Admin API: foydalanuvchilar, xodimlar/rollar, to'lovlar, sozlamalar | ✅ 2026-12-15 — branch `phase-9d-admin`, `main` ga 69bd1a0; 275 test, qamrov 98%, jonli serverda tekshirildi |
-| 9e. Talabalarni Excel'dan guruhga biriktirish (admin API, to'lovsiz) | ✅ 2026-12-16 — branch `phase-9e-import`; 282 test, qamrov 98%, jonli serverda tekshirildi |
-| 10. Sertifikat · 11. Infra | ⏳ |
+| 9e. Talabalarni Excel'dan guruhga biriktirish (admin API, to'lovsiz) | ✅ 2026-12-16 — branch `phase-9e-import`, `main` ga 936a6b2; 282 test, qamrov 98%, jonli serverda tekshirildi |
+| 10a. Sertifikat: qaror (admin) + tavsiya, raqamlash, PDF + QR, talaba sahifasi, ochiq tekshirish, bekor qilish | ✅ 2026-12-16 — branch `phase-10a-certificates`; 295 test, qamrov 98%, jonli serverda tekshirildi |
+| 10b. Yakuniy imtihon (test va/yoki namunalarni baholash) | ⏳ namuna balli formulasi foydalanuvchi bilan |
+| 11. Infra | ⏳ |
 
 ### Spetsifikatsiyadan farqlar (foydalanuvchi qarorlari, 2026-12-12…14)
 
@@ -248,6 +250,17 @@ Commit/push — faqat foydalanuvchi aytganda.
   `paid_count` ga kiradi va joy to'lsa `close_group()` chaqiriladi. Shablonning birinchi varag'ida faqat
   sarlavha: namuna qatori u yerda bo'lsa admin unutganda namuna "talaba" yaratilib ketadi (jonli tekshiruvda
   shunday bo'ldi). SMS/email sinxron (Celery — 11); xabarda ochiq parol — mock rejimda logga chiqadi.
+- **Sertifikat (10a)** — `apps/certificates`. Qaror `Enrollment.certificate_decision` da (`issued`/`denied`/bo'sh);
+  `Enrollment.status` (o'qish holati, avtomatik `progress._update_status`) undan ALOHIDA — aralashtirilmasin.
+  Raqam `issuing._numbers()`: max(oraliq boshi, eng katta) + 1, qayd raqami yil bo'yicha (`issued_on.year`);
+  bazada UNIQUE + to'qnashsa qayta urinish (`RETRIES`). Registration'dagi 3408/1108 — "kelgan joyidan davom
+  ettirish" (foydalanuvchi), edu'da Sozlamalardagi oraliq boshi shu vazifani bajaradi (standart 100000 —
+  registration bilan to'qnashmasin). Sertifikat o'chirilmaydi (`PROTECT`, admin'da delete yo'q) — bekor qilinadi.
+  PDF `private_media/certificates/` da (nginx'ga ochilmasin), API orqali beriladi; fon va shrift
+  `certificates/assets/` (registration'dan, fon kichraytirilgan). Sozlamalar (imzo) o'zgarsa — Unfold'da
+  "PDF ni qayta yaratish" amali. Ochiq tekshirish `code` (32 hex) bo'yicha, raqam bo'yicha EMAS (taxmin qilinmasin).
+  QR — PDF faylga (`BACKEND_URL/api/v1/certificates/verify/{code}/pdf`); `BACKEND_URL` bo'sh bo'lsa QR'da faqat kod
+  (ishlamaydi) — serverda `.env` ga albatta yozilsin. QR manzili PDF ichida: `BACKEND_URL` o'zgarsa PDF'larni qayta yaratish.
 
 ## Tarix
 
@@ -268,3 +281,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-15 | 9b `main` ga (41ffdf8), push. 9c (`phase-9c-content`): `apps/uploads` (`Media`, `POST /uploads`, tekshiruv: PDF sahifalari, rasm; `cleanup_uploads`); `courses/services/editor.py` (kurs, bo'lim, dars, material 5 tur, kichik test, topshiriq; tartib; talaba izi bo'lsa 409) va `bank.py` (bo'lim testi, savollar, Excel shablon/import, statistika); admin API: `/courses` (+nashr tekshiruvi `issues`), `/mentors`, `/modules`, `/lessons` (+material/quiz/assignment), `/exams` (+savollar, import, statistika). Dizayndan olinmadi: kontent kutubxonasi/versiyalar, 3-urinishdan keyin to'xtatish |
 | 2026-12-15 | 9c `main` ga (0e47015), push. Frontchiga lokal server uchun `edu/backend-local` worktree (`main`). 9d (`phase-9d-admin`): `accounts.User.blocked_at/blocked_reason`, `ACCOUNT_BLOCKED`; `staff/services/people.py` (bloklash, xodim qo'shish/o'zgartirish/parol, rollar; super admin himoyasi); admin API `/users` (+eksport, profil, bloklash), `/staff`, `/roles`, `/payments` (+oy hisoboti, eksport, billing'dan tekshirish, qo'lda to'langan, "e'tibor kerak"ni hal qilish), `/settings`; `apps/siteconfig` (standart qiymatlar, Zoom havolasi vaqti, kechikish soati); Unfold: Sozlamalar. Dizayndan olinmadi: Click/Payme/qaytarish, taklif SMS/2FA |
 | 2026-12-16 | 9d `main` ga (69bd1a0), push; `backend-local` migratsiya qilindi. 9e (`phase-9e-import`) — foydalanuvchi qarorlari: Django admin emas, admin API (guruh ichida); ustunlar registration profiliga o'xshash, Excel'dagidek; to'lovsiz darhol o'qiydi; bor talaba faqat qo'shiladi; o'rindan ko'p bo'lsa ham saqlanadi; yangi talabaga login/parol SMS va email (`CANDIDATE_IMPORT_SMS/EMAIL`, `SITE_URL`). Qilindi: `admissions/services/importer.py`, `GET /groups/{id}/candidates/template`, `POST /groups/{id}/candidates/import` (+`dryRun`) |
+| 2026-12-16 | 9e `main` ga (936a6b2), push. 10-bosqich qarorlari: yakuniy imtihon moslashuvchan (test va/yoki namunalarni baholash), formula keyin → 10a sertifikat avval; admin belgilaydi + tizim tavsiya; PDF registration'dagidek, imzo o'rnida QR; QR manzili `.env` (yagona tekshirish sahifasi keyin); raqamlash registration mantig'i, edu'ga alohida oraliq (to'qnashmasin). 10a (`phase-10a-certificates`): `apps/certificates` (Certificate, raqamlash, PDF reportlab + qrcode, admin), `Enrollment.certificate_decision`, Sozlamalarda sertifikat maydonlari; admin API `/groups/{id}/certificates`, `/certificates` (+pdf, revoke); talaba `/certificates`, `/certificates/verify/{code}` (+pdf), enrollment'da `certificate`; seed_demo — tugagan oqim (1 berilgan, 1 berilmaydi, chat yopiq) |

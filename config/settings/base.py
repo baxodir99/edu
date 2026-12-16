@@ -45,6 +45,7 @@ LOCAL_APPS = [
     "apps.payments",
     "apps.uploads",
     "apps.siteconfig",
+    "apps.certificates",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -209,6 +210,11 @@ CANDIDATE_IMPORT_SMS = env.bool("CANDIDATE_IMPORT_SMS", default=True)
 CANDIDATE_IMPORT_EMAIL = env.bool("CANDIDATE_IMPORT_EMAIL", default=True)
 # Talaba sayti manzili (xabarlarda), masalan https://edu.ilmiymarkaz.uz
 SITE_URL = env("SITE_URL", default="")
+# Backendning ochiq manzili (masalan https://api.edu.ilmiymarkaz.uz) — sertifikat QR kodi PDF faylga olib boradi:
+# BACKEND_URL/api/v1/certificates/verify/{code}/pdf.
+BACKEND_URL = env("BACKEND_URL", default="")
+# Yagona tekshirish sahifasi (verification) tayyor bo'lganda: QR manzili shabloni, `{code}` — tekshirish kodi.
+CERTIFICATE_VERIFY_URL = env("CERTIFICATE_VERIFY_URL", default="")
 
 LOGGING = {
     "version": 1,

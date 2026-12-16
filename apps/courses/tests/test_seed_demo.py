@@ -43,9 +43,9 @@ class SeedDemoTests(TestCase):
 
         from apps.admissions.models import Application, CourseGroup
         from apps.learning.models import Enrollment
-        self.assertEqual(CourseGroup.objects.count(), 5)
+        self.assertEqual(CourseGroup.objects.count(), 6)            # + tugagan oqim (sertifikat)
         self.assertEqual(set(Application.objects.values_list("status", flat=True)), {"pending", "approved", "rejected"})
-        self.assertEqual(Enrollment.objects.count(), 3)          # tekin kurs + 2 ta to'langan
+        self.assertEqual(Enrollment.objects.count(), 5)          # tekin kurs + 2 ta to'langan + tugagan oqimda 2
         from apps.payments.models import Invoice
         self.assertEqual(sorted(Invoice.objects.values_list("status", flat=True)),
                          ["cancelled", "paid", "paid", "pending"])
@@ -74,6 +74,13 @@ class SeedDemoTests(TestCase):
         from apps.discussions.services.chat import unanswered
         self.assertEqual(running.chat.messages.filter(pinned_at__isnull=False).count(), 1)
         self.assertEqual(unanswered(Message.objects.all()).count(), 1)
+
+        from apps.certificates.models import Certificate
+        from apps.learning.models import Enrollment
+        certificate = Certificate.objects.get()                  # tugagan oqim: 1 ta berilgan, 1 ta "berilmaydi"
+        self.assertTrue(certificate.pdf)
+        self.assertTrue(certificate.group.chat.is_closed)
+        self.assertEqual(Enrollment.objects.filter(group=certificate.group, certificate_decision="denied").count(), 1)
 
         body = APIClient().get("/api/v1/courses").json()
         self.assertEqual(len(body), 3)
