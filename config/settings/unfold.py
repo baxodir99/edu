@@ -67,7 +67,7 @@ NAVIGATION = [
                 "link": reverse_lazy("admin:courses_lesson_changelist"),
             },
             {
-                "title": "Bo'lim testlari",
+                "title": "Bo'lim testlari / yakuniy",
                 "icon": "quiz",
                 "link": reverse_lazy("admin:courses_exam_changelist"),
             },
@@ -75,6 +75,11 @@ NAVIGATION = [
                 "title": "Savollar banki",
                 "icon": "help",
                 "link": reverse_lazy("admin:courses_examquestion_changelist"),
+            },
+            {
+                "title": "Imtihon namunalari",
+                "icon": "graphic_eq",
+                "link": reverse_lazy("admin:courses_examsample_changelist"),
             },
             {
                 "title": "Kichik testlar",

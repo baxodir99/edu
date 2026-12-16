@@ -1143,10 +1143,11 @@ faol arizasi bor.
 ## 10a-bosqich: sertifikat ✅ (2026-12-16)
 
 Foydalanuvchi qarorlari: sertifikatni **admin belgilaydi, tizim tavsiya qiladi**; PDF registration'dagidek, imzo
-o'rnida QR. Yakuniy imtihon — 10b (test va/yoki namunalarni baholash; formula keyin).
+o'rnida QR. Yakuniy imtihon — 10b (pastda).
 
-- **Tavsiya** (`recommended`): barcha darslar bajarilgan va barcha bo'lim testlari o'tilgan; aks holda `reasons`
-  (masalan `["3 ta dars bajarilmagan", "1 ta bo'lim testi o'tilmagan"]`). Tavsiya — maslahat: admin tavsiyasiz ham
+- **Tavsiya** (`recommended`): barcha darslar bajarilgan, barcha bo'lim testlari va (kursda bo'lsa) yakuniy imtihon
+  o'tilgan; aks holda `reasons` (masalan `["3 ta dars bajarilmagan", "1 ta bo'lim testi o'tilmagan",
+  "yakuniy imtihon topshirilmagan"]` yoki `"yakuniy imtihondan o'tolmadi"`). Tavsiya — maslahat: admin tavsiyasiz ham
   bera oladi.
 - **Qaror** (`decision`): `issued` — sertifikat yaratiladi (raqam, PDF); `denied` — talabada "o'qidingiz, lekin
   o'tolmadingiz"; `null` — hali qaror yo'q. Berilgan sertifikatni o'chirib bo'lmaydi — bekor qilinadi.
@@ -1169,8 +1170,8 @@ o'rnida QR. Yakuniy imtihon — 10b (test va/yoki namunalarni baholash; formula 
 | `POST /certificates/{id}/revoke` `{reason}` | bekor qilish; qaror bo'shaydi — qayta berilsa YANGI raqam |
 
 `items[]`: `{enrollmentId, candidate, status, progress, lessonsDone, lessonsTotal, examsPassed, examsTotal,
-recommended, reasons, decision, decidedAt, decisionNote, certificate}`. `recommended: true` bilan `issue` — tavsiya
-qilingan va hali qaror qilinmaganlarning hammasiga. Guruhda bo'lmagan id → `422 NOT_IN_GROUP`.
+finalExam (10b, yo'q bo'lsa null), recommended, reasons, decision, decidedAt, decisionNote, certificate}`.
+`recommended: true` bilan `issue` — tavsiya qilingan va hali qaror qilinmaganlarning hammasiga. Guruhda bo'lmagan id → `422 NOT_IN_GROUP`.
 
 Sertifikat: `{id, number: "MO 100001", registerNumber, registerYear, code, fullName, candidate, course, group,
 courseTitle, hours, startsOn, endsOn, issuedOn, valid, revokedAt, revokedReason}`.
@@ -1198,6 +1199,75 @@ foydalanuvchi qarori 2026-12-16): `BACKEND_URL/api/v1/certificates/verify/{code}
 QILINMAYDI; keyin yagona tekshirish sahifasi bo'lganda `.env` dagi `CERTIFICATE_VERIFY_URL` bilan almashtiriladi.
 `GET /certificates/verify/{code}` (JSON) o'sha sahifa uchun tayyor turadi.
 
+## 10b-bosqich: yakuniy imtihon ✅ (2026-12-16)
+
+Foydalanuvchi qarorlari (2026-12-16):
+- Kursga moslanadi: **test qismi** (savollar banki) va/yoki **namunalarni baholash qismi** (talaba yozuv/rasm/faylni
+  tinglab darajasini qo'yadi). Ikkalasi bo'lsa — har birining o'z o'tish bali, **ikkalasidan ham o'tish shart**.
+- **Namuna balli** (sozlanadi): rasmiy baho bilan aniq mos — 1, bir pog'ona farq — `nearPoints` (standart 0.5), undan
+  ko'p yoki baholanmagan — 0. Ball = yig'indi / namunalar soni × 100% (yarim yuqoriga yaxlitlanadi).
+  Masalan, darajalar A2–B1–B2–C1, 3 namuna: B1→B1 (1) + C1→B2 (0.5) + C1→A2 (0) = 1.5 / 3 = 50%.
+- **Ochiladi**: hamma darslar bajarilib, hamma bo'lim testlari o'tilgach (guruh boshlangan bo'lishi kerak).
+- **Urinishlar**: `attempts` ta, qayta ko'rish sikli YO'Q (bo'lim testidan farqi — material nollanmaydi). Tugasa
+  `failed` ("o'tolmadi"); admin qo'shimcha urinish bera oladi (`POST /candidates/{id}/extra-attempt` yakuniy imtihon
+  id'si bilan). Guruh tugasa ham `failed` (qo'shimcha urinish berilsa — yana `available`).
+- Yakuniy imtihon o'tilmaguncha o'qish `completed` bo'lmaydi; natija sertifikat **tavsiyasiga** kiradi (10a).
+- Rasmiy baho (`expertLevel`) va to'g'ri javoblar talabaga **hech qachon** qaytarilmaydi — natijada faqat ballar.
+- Kursda yakuniy imtihon bo'lmasa (yoki ikkala qismi ham bo'sh: faol savol/namuna yo'q) — hech narsani to'smaydi.
+
+### Talaba (`/api/v1`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /courses/{id}/enrollment` (va `/enrollments`) | yangi maydon `finalExam: {examId, status, attemptsUsed, attemptsAllowed, attemptsLeft, inProgress}` yoki `null` |
+| `GET /courses/{id}/final-exam` | qoidalar va holat (pastda); kursda yo'q — `404 NOT_FOUND` |
+| `POST /courses/{id}/final-exam/attempts` | boshlash (ochiq urinish bo'lsa — o'sha) → urinish; xato: `422 FINAL_LOCKED` / `ATTEMPTS_EXHAUSTED` / `COURSE_ENDED` / `EXAM_PASSED` |
+| `GET /courses/{id}/final-exam/attempt` | joriy urinish yoki `null` |
+| `PUT /attempts/{id}/answers/{questionId}` `{optionId}` | test savoliga javob (bo'lim testidagi bilan bir xil) |
+| `PUT /attempts/{id}/ratings/{sampleId}` `{level}` | namunaga daraja (`levels` dan biri; aks holda `400`); `noReturn` bo'lsa qayta o'zgartirish — `409 ANSWER_LOCKED` |
+| `POST /attempts/{id}/submit` | topshirish → natija |
+| `GET /courses/{id}/final-exam/result` | oxirgi natija yoki `null` |
+
+`GET /final-exam`:
+```json
+{"id": "…", "kind": "final", "title": "Yakuniy imtihon", "examId": "…", "status": "locked|available|passed|failed",
+ "attemptsUsed": 0, "attemptsAllowed": 2, "attemptsLeft": 2, "inProgress": false,
+ "access": {"allowed": false, "reason": "final_locked", "message": "Avval hamma darslar va bo'lim testlarini tugating."},
+ "timeLimit": 3600, "noReturn": true,
+ "test": {"questionCount": 10, "passScore": 70},
+ "samples": {"count": 5, "passScore": 60, "levels": ["A2", "B1", "B2", "C1"], "exactPoints": 1, "nearPoints": 0.5},
+ "lastResult": null}
+```
+`test` / `samples` — qism bo'lmasa `null`. Urinish (bo'lim testidagi shakl + yakuniy maydonlar; vaqt epoch ms):
+`{id, quizId, courseId, deadline, submittedAt, noReturn, cycle: 1, answers: {questionId: optionId}, questions: [...],
+kind: "final", examId, levels, ratings: {sampleId: level}, samples: [{id, title, instruction, media: [{kind:
+audio|video|image|file, url}]}]}`. Vaqt tugasa urinish o'zi yopiladi (baholanmagan namuna — 0).
+
+Natija: `{examId, kind: "final", passed, test: {correct, total, score, passScore, passed} | null,
+samples: {points: 1.5, total: 3, score: 50, passScore, passed} | null, attemptsLeft, failed, submittedAt,
+autoSubmitted}`.
+
+### Admin (`content` — sozlash; natijalar/qo'shimcha urinish — `candidates`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /courses/{id}/final-exam` | sozlamalar yoki `null` |
+| `PUT /courses/{id}/final-exam` | yaratish (`201`) yoki sozlash: `{title, hasTest, hasSamples, questionCount, passScore, sampleCount (0 — hammasi), samplePassScore, nearPoints (0–1), levels: ["A2","B1","B2","C1"], timeLimitMin (yangi — 60), attempts, shuffleQuestions (savollar va namunalar), shuffleOptions, noReturn}`; ikkala qism ham `false` — `400`; namunada bor yoki talaba tanlagan darajani olib tashlash — `400`/`409` |
+| `DELETE /courses/{id}/final-exam` | urinish bo'lsa `409 CONTENT_IN_USE` |
+| `GET/POST /exams/{examId}/questions`, `…/questions/template`, `…/questions/import`, `PATCH/DELETE /exam-questions/{id}` | test qismining banki — bo'lim testidagi endpointlar (yakuniy imtihon id'si bilan) |
+| `GET /exams/{examId}/samples` | namunalar: `{items: [{id, order, title, instruction, expertLevel, active, ratings, exactPct, nearPct, media: [{id, kind, url, fileName}]}]}` |
+| `POST /exams/{examId}/samples` | `{title, instruction?, expertLevel, active?, media: [{mediaId}]}` (fayl — `POST /uploads`, kamida bitta) |
+| `PATCH /exam-samples/{id}` | `media` — to'liq ro'yxat (`{id}` — qoladi, `{mediaId}` — yangi); `active: false` — nofaol |
+| `DELETE /exam-samples/{id}` | baholangan yoki ochiq urinishda bo'lsa `409 CONTENT_IN_USE` (nofaol qiling) |
+| `GET /exams/{examId}` | sozlamalar + `stats` (bo'lim testidagidek + `averageSampleScore`, `samples` — namuna bo'yicha aniq/bir pog'ona foizi) |
+
+Imtihon tanasi: bo'lim testidagi maydonlar + `final: true`, `module: null`, `hasTest`, `hasSamples`, `sampleCount`,
+`samplePassScore`, `nearPoints`, `levels`, `samples`, `samplesActive`. `/exams` ro'yxatida faqat bo'lim testlari.
+Talabalar: `summary` da (`/candidates`, `/candidates/{id}`, guruh ro'yxati) `finalExam: {examId, moduleId: null,
+status, attemptsUsed, attemptsAllowed, attemptsLeft, extra, cycle, bestScore, inProgress}` yoki `null`;
+`/candidates/{id}/exams` va bosh sahifa `exams` da `final: true`, `sampleScore`. Kurs nashr tekshiruvi (`issues`):
+`final_small_bank`, `final_no_samples` (ogohlantirish).
+
 ---
 
 ## Keyingi bosqichlar (reja)
@@ -1207,9 +1277,8 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 10b. Yakuniy imtihon | test va/yoki namunalarni baholash (kursga moslab); namuna balli formulasi — foydalanuvchi bilan; natija sertifikat tavsiyasiga qo'shiladi |
 | Keyin |  `GET /me/stats`, `GET/PATCH /me/notifications` |
 
 Frontendda hozir yo'q, qo'shilishi kerak bo'lgan sahifalar: guruh tanlash,
-invoice/to'lov, yakuniy imtihon, sertifikatlar, "Kurslarim"da "o'tolmadingiz"
+invoice/to'lov, yakuniy imtihon (API — 10b), sertifikatlar, "Kurslarim"da "o'tolmadingiz"
 holati, ro'yxatdan o'tishda SMS kod qadami, parolni tiklash.

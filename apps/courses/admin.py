@@ -20,6 +20,7 @@ from .models import (
     Exam,
     ExamOption,
     ExamQuestion,
+    ExamSample,
     Lesson,
     LessonAssignment,
     LessonPdf,
@@ -36,6 +37,7 @@ from .models import (
     QuizQuestionKind,
     Requirement,
     Review,
+    SampleMedia,
     Slide,
 )
 
@@ -368,17 +370,55 @@ class ExamQuestionInline(SortableInline):
         return obj.options.count() if obj.pk else 0
 
 
+class ExamSampleInline(SortableInline):
+    model = ExamSample
+    fields = ("order", "title", "expert_level", "active", "media_total")
+    readonly_fields = ("media_total",)
+    show_change_link = True
+    verbose_name_plural = "namunalar (yakuniy imtihon)"
+
+    @admin.display(description="fayllar")
+    def media_total(self, obj):
+        return obj.media.count() if obj.pk else 0
+
+
 @admin.register(Exam)
 class ExamAdmin(ModelAdmin):
-    list_display = ("__str__", "module", "question_count", "time_limit_min", "pass_score", "attempts", "active_total")
-    list_filter = ("module__course",)
-    search_fields = ("title", "module__title")
-    autocomplete_fields = ("module",)
-    inlines = [ExamQuestionInline]
+    """Bo'lim testi (`module`) yoki yakuniy imtihon (`course`) — bittasi tanlanadi. Admin panel API'si asosiy
+    (`/courses/{id}/final-exam`); bu yer — texnik."""
+    list_display = ("__str__", "module", "course", "question_count", "time_limit_min", "pass_score", "attempts",
+                    "active_total")
+    list_filter = ("module__course", "course")
+    search_fields = ("title", "module__title", "course__title")
+    autocomplete_fields = ("module", "course")
+    inlines = [ExamQuestionInline, ExamSampleInline]
+    fieldsets = (
+        (None, {"fields": ("module", "course", "title", ("time_limit_min", "attempts"),
+                           ("shuffle_questions", "shuffle_options", "no_return"))}),
+        ("Test qismi", {"fields": ("has_test", ("question_count", "pass_score"))}),
+        ("Namunalar qismi (yakuniy imtihon)", {"fields": ("has_samples", ("sample_count", "sample_pass_score"),
+                                                         ("near_points", "levels"))}),
+    )
 
     @admin.display(description="faol savollar")
     def active_total(self, obj):
         return obj.bank.filter(active=True).count()
+
+
+class SampleMediaInline(SortableInline):
+    model = SampleMedia
+    fields = ("order", "kind", "file")
+    extra = 1
+
+
+@admin.register(ExamSample)
+class ExamSampleAdmin(ModelAdmin):
+    list_display = ("title", "exam", "expert_level", "active", "order")
+    list_filter = ("active", "exam__course")
+    list_editable = ("active",)
+    search_fields = ("title",)
+    autocomplete_fields = ("exam",)
+    inlines = [SampleMediaInline]
 
 
 @admin.register(Review)

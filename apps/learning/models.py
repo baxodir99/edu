@@ -256,6 +256,11 @@ class ExamAttempt(BaseModel):
     total = models.PositiveIntegerField("jami", null=True, blank=True)
     score = models.PositiveIntegerField("ball (%)", null=True, blank=True)
     passed = models.BooleanField("o'tdi", default=False)
+    # yakuniy imtihonning namunalar qismi (10b); bo'lim testida bo'sh
+    sample_ids = models.JSONField("namunalar", default=list, blank=True)
+    sample_points = models.DecimalField("namunalar balli", max_digits=7, decimal_places=2, null=True, blank=True)
+    sample_total = models.PositiveIntegerField("namunalar soni", null=True, blank=True)
+    sample_score = models.PositiveIntegerField("namunalar balli (%)", null=True, blank=True)
 
     class Meta:
         verbose_name = "test urinishi"
@@ -309,3 +314,21 @@ class ExamAnswer(models.Model):
 
     def __str__(self):
         return self.question.text[:60]
+
+
+class SampleRating(models.Model):
+    """Yakuniy imtihonda namunaga talaba qo'ygan daraja."""
+
+    attempt = models.ForeignKey(ExamAttempt, verbose_name="urinish", on_delete=models.CASCADE, related_name="ratings")
+    sample = models.ForeignKey("courses.ExamSample", verbose_name="namuna", on_delete=models.CASCADE,
+                               related_name="+")
+    level = models.CharField("daraja", max_length=10)
+    answered_at = models.DateTimeField("javob vaqti", auto_now=True)
+
+    class Meta:
+        verbose_name = "namuna bahosi"
+        verbose_name_plural = "namunalar baholari"
+        constraints = [models.UniqueConstraint(fields=["attempt", "sample"], name="one_rating_per_sample")]
+
+    def __str__(self):
+        return f"{self.sample} — {self.level}"

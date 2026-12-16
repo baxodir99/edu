@@ -103,12 +103,13 @@ class CandidateTasksView(StaffView):
 class CandidateExamsView(StaffView):
     resource = "candidates"
 
-    @extend_schema(tags=TAG, summary="Talabaning bo'lim testi urinishlari")
+    @extend_schema(tags=TAG, summary="Talabaning bo'lim testi va yakuniy imtihon urinishlari (`final: true`)")
     def get(self, request, pk):
         enrollment = visible_candidate(self, pk)
         rows = ExamAttempt.objects.filter(enrollment=enrollment).select_related("exam__module").order_by("started_at")
         return Response({"items": [{
             "id": attempt.pk, "exam_id": attempt.exam_id, "module": ref(attempt.exam.module),
+            "final": attempt.exam.is_final, "sample_score": attempt.sample_score,
             "cycle": attempt.cycle, "started_at": attempt.started_at, "deadline": attempt.deadline,
             "submitted_at": attempt.submitted_at, "auto_submitted": attempt.auto_submitted,
             "correct": attempt.correct, "total": attempt.total, "score": attempt.score, "passed": attempt.passed,
@@ -222,7 +223,8 @@ class MoveView(StaffView):
 
 
 class ExtraAttemptInput(serializers.Serializer):
-    exam_id = serializers.UUIDField(help_text="Bo'lim testi id'si (`modules[].exam.examId`).")
+    exam_id = serializers.UUIDField(help_text="Bo'lim testi (`modules[].exam.examId`) yoki yakuniy imtihon "
+                                              "(`finalExam.examId`) id'si.")
     extra = serializers.IntegerField(min_value=1, max_value=5, default=1)
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True)
 
@@ -239,19 +241,27 @@ class ExtraAttemptView(StaffView):
         enrollment = visible_candidate(self, pk)
         data = validated(ExtraAttemptInput, request.data)
         snap = learning.recompute(enrollment)
-        state = snap.exam(data["exam_id"])
+        state = _exam_or_final(snap, data["exam_id"])
         if state is None:
             raise unprocessable("not_found", "Bu kursda bunday bo'lim testi yo'q.")
         if state.status not in (learning.AVAILABLE, learning.FAILED):
             message = {learning.PASSED: "Talaba bu testdan o'tgan.",
                        learning.REVIEW: "Urinishlar tugagan: talaba bo'lim materiallarini qayta ko'rgach yangi "
                                         "urinishlar o'zi ochiladi.",
-                       learning.LOCKED: "Test hali ochilmagan: talaba bo'lim darslarini tugatmagan."}[state.status]
+                       learning.LOCKED: "Test hali ochilmagan: talaba bo'lim darslarini tugatmagan."
+                       if state.module_id else "Yakuniy imtihon hali ochilmagan: talaba darslar va bo'lim "
+                                               "testlarini tugatmagan."}[state.status]
             raise unprocessable("attempt_not_allowed", message, status=state.status)
         ExamGrant.objects.create(enrollment=enrollment, exam=state.exam, cycle=state.cycle, extra=data["extra"],
                                  reason=data.get("reason", ""), granted_by=request.user)
         audit.record(request, "candidate.extra_attempt",
                      f"Qo'shimcha urinish berdi (+{data['extra']}): {enrollment.user.full_name} — "
-                     f"{state.exam.title or state.exam.module.title}", enrollment, exam=str(state.exam.pk))
-        state = learning.recompute(enrollment).exam(data["exam_id"])
+                     f"{state.exam}", enrollment, exam=str(state.exam.pk))
+        state = _exam_or_final(learning.recompute(enrollment), data["exam_id"])
         return Response(exam_body(state))
+
+
+def _exam_or_final(snap, exam_id):
+    if snap.final is not None and str(snap.final.exam.pk) == str(exam_id):
+        return snap.final
+    return snap.exam(exam_id)

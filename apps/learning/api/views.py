@@ -187,7 +187,7 @@ class AnswerView(APIView):
         data = s.OptionInput(data=request.data)
         data.is_valid(raise_exception=True)
         attempt = assessments.answer(request.user, attempt_id, question_id, data.validated_data["option_id"])
-        return Response(assessments.attempt_body(attempt))
+        return Response(assessments.attempt_body(attempt, request))
 
 
 class SubmitView(APIView):
@@ -203,3 +203,55 @@ class ResultView(APIView):
         enrollment, state = _exam(request, course_id, quiz_id)
         attempt = assessments.last_attempt(enrollment, state.exam.pk)
         return _maybe(assessments.result_body(attempt, enrollment) if attempt else None)
+
+
+# ---------------------------------------------------------------- 10b: yakuniy imtihon
+
+def _final(request, course_id):
+    enrollment = service.find_enrollment(request.user, course_id)
+    snap = service.recompute(enrollment)
+    return enrollment, snap, assessments.final_of(snap)
+
+
+class FinalExamView(APIView):
+    @extend_schema(tags=["learning"], responses=Any,
+                   summary="Yakuniy imtihon: qismlar, qoidalar, holat, oxirgi natija (kursda bo'lmasa 404)")
+    def get(self, request, course_id):
+        enrollment, snap, state = _final(request, course_id)
+        attempt = assessments.last_attempt(enrollment, state.exam.pk)
+        result = assessments.final_result(attempt, snap) if attempt else None
+        return Response(s.final_body(snap, assessments.final_access(snap), result))
+
+
+class FinalAttemptsView(APIView):
+    @extend_schema(tags=["learning"], request=None, responses=Any,
+                   summary="Yakuniy imtihonni boshlash (ochiq urinish bo'lsa — o'sha): savollar + namunalar")
+    def post(self, request, course_id):
+        enrollment = service.find_enrollment(request.user, course_id)
+        attempt = assessments.start_final(enrollment)
+        return Response(assessments.attempt_body(attempt, request), status=status.HTTP_201_CREATED)
+
+
+class FinalCurrentAttemptView(APIView):
+    @extend_schema(tags=["learning"], responses=Any, summary="Yakuniy imtihon: joriy urinish (yo'q bo'lsa null)")
+    def get(self, request, course_id):
+        _, _, state = _final(request, course_id)
+        return _maybe(assessments.attempt_body(state.open_attempt, request) if state.open_attempt else None)
+
+
+class FinalResultView(APIView):
+    @extend_schema(tags=["learning"], responses=Any, summary="Yakuniy imtihon: oxirgi natija (yo'q bo'lsa null)")
+    def get(self, request, course_id):
+        enrollment, snap, state = _final(request, course_id)
+        attempt = assessments.last_attempt(enrollment, state.exam.pk)
+        return _maybe(assessments.final_result(attempt, snap) if attempt else None)
+
+
+class RatingView(APIView):
+    @extend_schema(tags=["learning"], request=s.LevelInput, responses=Any,
+                   summary="Yakuniy imtihon: namunaga daraja")
+    def put(self, request, attempt_id, sample_id):
+        data = s.LevelInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        attempt = assessments.rate(request.user, attempt_id, sample_id, data.validated_data["level"].strip())
+        return Response(assessments.attempt_body(attempt, request))

@@ -26,9 +26,9 @@ from apps.discussions import demo as discussions_demo
 from apps.learning import demo as learning_demo
 from apps.admissions.models import Application
 from apps.courses.models import (
-    AssignmentPart, Course, CourseAccess, Difficulty, Exam, ExamOption, ExamQuestion, Lesson,
+    AssignmentPart, Course, CourseAccess, Difficulty, Exam, ExamOption, ExamQuestion, ExamSample, Lesson,
     LessonAssignment, LessonPdf, LessonQuiz, LessonText, LessonType, LessonVideo, LessonZoom, Mentor,
-    Module, PartMedia, QuizOption, QuizQuestion, Requirement, Review, Slide,
+    Module, PartMedia, QuizOption, QuizQuestion, Requirement, Review, SampleMedia, Slide,
 )
 
 from . import demo_content as demo
@@ -210,6 +210,7 @@ class Command(BaseCommand):
                 summary="Multilevel imtihonida gapirish ko'nikmasini CEFR mezonlari, band descriptorlar va rubrikalar asosida xolis baholash.",
                 modules=demo.SPEAKING_MODULES, video=demo.VIDEOS[0], colors=demo.MENTORS[0]["colors"],
             ))
+            self.add_final(courses[0])
             courses.append(self.make_course(
                 title="Yozish (writing) ko'nikmasini baholash",
                 category="Yozish", mentor=mentors[1], hours=36, order=2, price=1_500_000,
@@ -375,3 +376,20 @@ class Command(BaseCommand):
             for o_order, (original, option_text) in enumerate(shuffled, start=1):
                 ExamOption.objects.create(question=question, order=o_order, text=option_text,
                                           is_correct=original == 0)
+
+    def add_final(self, course):
+        """Yakuniy imtihon (10b): test (bankda 12, urinishda 10) + 5 namuna (audio, rasmiy baho)."""
+        exam = Exam.objects.create(course=course, title="Yakuniy imtihon", has_test=True, has_samples=True,
+                                   question_count=10, pass_score=70, sample_pass_score=60, time_limit_min=60,
+                                   attempts=2, levels="A2, B1, B2, C1")
+        for q_order, (text, options) in enumerate(demo.QUESTIONS, start=1):
+            question = ExamQuestion.objects.create(exam=exam, order=q_order, text=text)
+            for o_order, option_text in enumerate(options, start=1):
+                ExamOption.objects.create(question=question, order=o_order, text=option_text, is_correct=o_order == 1)
+        for n, (prompt, level) in enumerate(zip(demo.SAMPLE_PROMPTS, demo.EXPERT_LEVELS), start=1):
+            sample = ExamSample.objects.create(exam=exam, order=n, title=f"Yakuniy namuna {n}", instruction=prompt,
+                                               expert_level=level)
+            media = SampleMedia(sample=sample, kind="audio", order=1)
+            media.file.save(f"yakuniy-{sample.pk}.wav", make_audio(base=160 + 35 * n), save=False)
+            media.save()
+        return exam

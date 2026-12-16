@@ -15,6 +15,9 @@ Qoidalar (foydalanuvchi qarorlari, 2026-12-14):
   videolari/matn/PDF/slaydlari nollanadi (`assessments.reset_module`), qayta ko'rilgach yangi sikl. Guruh
   tugagach (`ends_on`) qayta ochilmaydi — o'tilmagan test `failed`, o'qish `suspended` ("o'tolmadingiz"),
   agar admin qo'shimcha urinish bermagan bo'lsa.
+- yakuniy imtihon (10b, kursda bo'lsa): hamma darslar va bo'lim testlari o'tilgach ochiladi; qayta ko'rish sikli
+  yo'q — urinishlar tugasa `failed` ("o'tolmadi"), admin qo'shimcha urinish beradi. O'tilmaguncha o'qish
+  `completed` bo'lmaydi.
 """
 import math
 from dataclasses import dataclass, field
@@ -26,7 +29,7 @@ from rest_framework import status
 
 from apps.common.exceptions import ApiError
 from apps.common.utils import is_uuid
-from apps.courses.models import Lesson, LessonType, Module
+from apps.courses.models import Exam, Lesson, LessonType, Module
 
 from ..models import (
     Enrollment, EnrollmentStatus, ExamAttempt, ExamGrant, LessonProgress, LiveSession, QuizSubmission,
@@ -69,6 +72,19 @@ def course_modules(course_id):
         .annotate(active_questions=Count("exam__bank", filter=Q(exam__bank__active=True)))
         .prefetch_related(Prefetch("lessons", queryset=lessons))
     )
+
+
+def course_final(course_id):
+    """Kursning yakuniy imtihoni (faol savol/namuna sonlari bilan) yoki None."""
+    return (Exam.objects.filter(course_id=course_id)
+            .annotate(active_questions=Count("bank", filter=Q(bank__active=True), distinct=True),
+                      active_samples=Count("samples", filter=Q(samples__active=True), distinct=True))
+            .first())
+
+
+def final_parts(exam):
+    """Urinishga tushadigan qismlar: (test, namunalar). Bo'sh qism (faol savol/namuna yo'q) tashlanadi."""
+    return (exam.has_test and exam.active_questions > 0, exam.has_samples and exam.active_samples > 0)
 
 
 def required_seconds(video):
@@ -170,6 +186,28 @@ def exam_state(exam, attempts, module_ready, ended, grants=None):
     return state
 
 
+def final_state(exam, attempts, ready, ended, grants=None):
+    """Yakuniy imtihon holati: passed / available / locked (darslar yoki bo'lim testlari qolgan) /
+    failed (urinishlar tugagan yoki guruh tugagan; admin qo'shimcha urinish bersa — yana available).
+    Sikl yo'q (doim 1): `grants` ning hamma qiymatlari qo'shiladi."""
+    state = ExamState(exam=exam, module_id=None)
+    done = [a for a in attempts if a.submitted_at]
+    state.open_attempt = next((a for a in attempts if a.submitted_at is None), None)
+    state.attempts_used, state.extra = len(done), sum((grants or {}).values())
+    spent = state.attempts_used >= state.attempts_allowed and state.open_attempt is None
+    if any(a.passed for a in done):
+        state.status = PASSED
+    elif state.open_attempt:
+        state.status = AVAILABLE
+    elif not ready:                 # guruh tugagan bo'lsa ham: o'qish baribir `suspended` bo'ladi
+        state.status = LOCKED
+    elif spent or (ended and not state.extra):
+        state.status = FAILED
+    else:
+        state.status = AVAILABLE
+    return state
+
+
 def _exam_state(snap, module, module_ready):
     """Bankda faol savol bo'lmasa test zanjirni to'smaydi (None)."""
     exam = getattr(module, "exam", None) if module.active_questions else None
@@ -199,6 +237,7 @@ class Snapshot:
     task_sent: set = field(default_factory=set)
     attempts: dict = field(default_factory=dict)
     grants: dict = field(default_factory=dict)          # {exam_id: {sikl: qo'shimcha}}
+    final: object = None                                # yakuniy imtihon holati (ExamState) yoki None
 
     def exam(self, exam_id):
         for state in self.exams:
@@ -235,11 +274,14 @@ def ended(enrollment):
     return group is not None and timezone.localdate() > group.ends_on
 
 
-def recompute(enrollment, modules=None):
-    """Darslar va bo'lim testlari holatini hisoblaydi; yangi ochilgan/bajarilganlarni yozadi.
+_UNSET = object()
 
-    `modules` — `course_modules()` natijasi: guruhdagi ko'p talabani hisoblashda (admin API) bir marta
-    olinib, hammasiga beriladi."""
+
+def recompute(enrollment, modules=None, final=_UNSET):
+    """Darslar, bo'lim testlari va yakuniy imtihon holatini hisoblaydi; yangi ochilgan/bajarilganlarni yozadi.
+
+    `modules` / `final` — `course_modules()` / `course_final()` natijasi: guruhdagi ko'p talabani hisoblashda
+    (admin API) bir marta olinib, hammasiga beriladi."""
     from . import assessments
 
     assessments.close_overdue(enrollment)       # vaqti tugagan urinishlar (Celery yo'q — o'qishda yopiladi)
@@ -285,6 +327,10 @@ def recompute(enrollment, modules=None):
         if exam:
             snap.exams.append(exam)
         module_open = module_open and module_done and (exam is None or exam.passed)
+    final = course_final(enrollment.course_id) if final is _UNSET else final
+    if final is not None and any(final_parts(final)):
+        snap.final = final_state(final, snap.attempts.get(final.pk, []), module_open and bool(snap.rows),
+                                 snap.ended, snap.grants.get(final.pk))
     _save(dirty)
     _update_status(snap)
     return snap
@@ -303,7 +349,8 @@ def _update_status(snap):
     """active → completed (hammasi bajarildi va testlar o'tildi) yoki suspended (guruh tugadi, o'tolmadi).
     Bir marta completed bo'lgan qaytmaydi."""
     enrollment = snap.enrollment
-    finished = bool(snap.rows) and all(row.done for row in snap.rows) and all(e.passed for e in snap.exams)
+    finished = (bool(snap.rows) and all(row.done for row in snap.rows) and all(e.passed for e in snap.exams)
+                and (snap.final is None or snap.final.passed))
     if enrollment.status == EnrollmentStatus.COMPLETED:
         return
     before = enrollment.status

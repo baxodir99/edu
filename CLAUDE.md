@@ -77,8 +77,8 @@ Namuna mentorlar (`seed_demo`): `998900000011–13` / `mentor11–13@edu.test`, 
 | 9c. Admin API: kontent (kurs, bo'lim, dars, material, test banki + Excel, modul nazorati statistikasi, fayl yuklash) | ✅ 2026-12-15 — branch `phase-9c-content`, `main` ga 0e47015; 263 test, qamrov 98% |
 | 9d. Admin API: foydalanuvchilar, xodimlar/rollar, to'lovlar, sozlamalar | ✅ 2026-12-15 — branch `phase-9d-admin`, `main` ga 69bd1a0; 275 test, qamrov 98%, jonli serverda tekshirildi |
 | 9e. Talabalarni Excel'dan guruhga biriktirish (admin API, to'lovsiz) | ✅ 2026-12-16 — branch `phase-9e-import`, `main` ga 936a6b2; 282 test, qamrov 98%, jonli serverda tekshirildi |
-| 10a. Sertifikat: qaror (admin) + tavsiya, raqamlash, PDF + QR, talaba sahifasi, ochiq tekshirish, bekor qilish | ✅ 2026-12-16 — branch `phase-10a-certificates`; 295 test, qamrov 98%, jonli serverda tekshirildi |
-| 10b. Yakuniy imtihon (test va/yoki namunalarni baholash) | ⏳ namuna balli formulasi foydalanuvchi bilan |
+| 10a. Sertifikat: qaror (admin) + tavsiya, raqamlash, PDF + QR, talaba sahifasi, ochiq tekshirish, bekor qilish | ✅ 2026-12-16 — branch `phase-10a-certificates`, `main` ga 893e47b; 295 test, qamrov 98%, jonli serverda tekshirildi |
+| 10b. Yakuniy imtihon (test va/yoki namunalarni baholash, formula, urinishlar, tavsiyaga) | ✅ 2026-12-16 — branch `phase-10b-final-exam`; 309 test, qamrov 98% |
 | 11. Infra | ⏳ |
 
 ### Spetsifikatsiyadan farqlar (foydalanuvchi qarorlari, 2026-12-12…14)
@@ -261,6 +261,16 @@ Commit/push — faqat foydalanuvchi aytganda.
   "PDF ni qayta yaratish" amali. Ochiq tekshirish `code` (32 hex) bo'yicha, raqam bo'yicha EMAS (taxmin qilinmasin).
   QR — PDF faylga (`BACKEND_URL/api/v1/certificates/verify/{code}/pdf`); `BACKEND_URL` bo'sh bo'lsa QR'da faqat kod
   (ishlamaydi) — serverda `.env` ga albatta yozilsin. QR manzili PDF ichida: `BACKEND_URL` o'zgarsa PDF'larni qayta yaratish.
+- **Yakuniy imtihon (10b)** — alohida model EMAS: `courses.Exam` ning `course` (OneToOne) to'ldirilgani (`module` bo'sh;
+  CheckConstraint — bittasi). Shuning uchun bank/Excel/statistika/`ExamAttempt`/`ExamAnswer`/`ExamGrant` qayta ishlatiladi.
+  `exam.module` endi `None` bo'lishi mumkin — `exam.module.xxx` yozishdan oldin `exam.is_final` ni tekshirish
+  (dashboard, talaba urinishlari shunday tuzatildi); `/exams` ro'yxati `module__isnull=False`. Namunalar —
+  `ExamSample` (+`SampleMedia`), baho — `learning.SampleRating`; urinishda `sample_ids` / `sample_points` / `sample_score`.
+  Holat `progress.final_state()` (`snap.final`, `snap.exams` ga KIRMAYDI): sikl yo'q, `grade()` faqat bo'lim testida
+  `reset_module` qiladi. Qism urinishga tushadimi — `progress.final_parts()` (faol savol/namuna bo'lmasa qism tashlanadi,
+  ikkalasi bo'sh bo'lsa imtihon umuman to'smaydi). `recompute(enrollment, modules, final)` — admin `snapshots()`
+  kurs tuzilmasi bilan birga yakuniy imtihonni ham bir marta oladi. `snap.final` qo'shilgani uchun soxta snapshot
+  (testlarda) `final` atributiga ega bo'lsin. Rasmiy baho (`expert_level`) talabaga hech qachon chiqmaydi (natijada faqat ball).
 
 ## Tarix
 
@@ -282,3 +292,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-15 | 9c `main` ga (0e47015), push. Frontchiga lokal server uchun `edu/backend-local` worktree (`main`). 9d (`phase-9d-admin`): `accounts.User.blocked_at/blocked_reason`, `ACCOUNT_BLOCKED`; `staff/services/people.py` (bloklash, xodim qo'shish/o'zgartirish/parol, rollar; super admin himoyasi); admin API `/users` (+eksport, profil, bloklash), `/staff`, `/roles`, `/payments` (+oy hisoboti, eksport, billing'dan tekshirish, qo'lda to'langan, "e'tibor kerak"ni hal qilish), `/settings`; `apps/siteconfig` (standart qiymatlar, Zoom havolasi vaqti, kechikish soati); Unfold: Sozlamalar. Dizayndan olinmadi: Click/Payme/qaytarish, taklif SMS/2FA |
 | 2026-12-16 | 9d `main` ga (69bd1a0), push; `backend-local` migratsiya qilindi. 9e (`phase-9e-import`) — foydalanuvchi qarorlari: Django admin emas, admin API (guruh ichida); ustunlar registration profiliga o'xshash, Excel'dagidek; to'lovsiz darhol o'qiydi; bor talaba faqat qo'shiladi; o'rindan ko'p bo'lsa ham saqlanadi; yangi talabaga login/parol SMS va email (`CANDIDATE_IMPORT_SMS/EMAIL`, `SITE_URL`). Qilindi: `admissions/services/importer.py`, `GET /groups/{id}/candidates/template`, `POST /groups/{id}/candidates/import` (+`dryRun`) |
 | 2026-12-16 | 9e `main` ga (936a6b2), push. 10-bosqich qarorlari: yakuniy imtihon moslashuvchan (test va/yoki namunalarni baholash), formula keyin → 10a sertifikat avval; admin belgilaydi + tizim tavsiya; PDF registration'dagidek, imzo o'rnida QR; QR manzili `.env` (yagona tekshirish sahifasi keyin); raqamlash registration mantig'i, edu'ga alohida oraliq (to'qnashmasin). 10a (`phase-10a-certificates`): `apps/certificates` (Certificate, raqamlash, PDF reportlab + qrcode, admin), `Enrollment.certificate_decision`, Sozlamalarda sertifikat maydonlari; admin API `/groups/{id}/certificates`, `/certificates` (+pdf, revoke); talaba `/certificates`, `/certificates/verify/{code}` (+pdf), enrollment'da `certificate`; seed_demo — tugagan oqim (1 berilgan, 1 berilmaydi, chat yopiq) |
+| 2026-12-16 | 10a `main` ga (893e47b), push; frontchiga LAN server (`backend-local`, 192.168.0.119:8000). 10b (`phase-10b-final-exam`) — foydalanuvchi qarorlari: yakuniy imtihon test va/yoki namunalarni baholash (ikkalasi bo'lsa ikkalasidan o'tish); namuna: aniq — 1, bir pog'ona — sozlanadigan (0.5), ko'p — 0; hamma darslar va bo'lim testlaridan keyin ochiladi; urinishlar tugasa "o'tolmadi", admin qo'shimcha urinish beradi. Qilindi: `Exam.course` + qism sozlamalari, `ExamSample`/`SampleMedia`, `SampleRating`, `courses/services/final.py`; talaba `/courses/{id}/final-exam` (+attempts/attempt/result), `/attempts/{id}/ratings/{sampleId}`, enrollment'da `finalExam`; admin `/courses/{id}/final-exam`, `/exams/{id}/samples`, `/exam-samples/{id}`, statistika, qo'shimcha urinish; sertifikat tavsiyasiga; Unfold: Imtihon namunalari; seed_demo — Speaking kursida yakuniy imtihon (12 savol, 5 namuna) |
