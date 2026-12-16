@@ -74,7 +74,8 @@ def recent_exams(user):
         rows.append({
             "id": attempt.pk, "candidate_id": attempt.enrollment_id, "candidate": person(attempt.enrollment.user),
             "course": ref(attempt.enrollment.course), "module": ref(attempt.exam.module),
-            "module_order": attempt.exam.module.order, "score": attempt.score, "passed": attempt.passed,
+            "module_order": attempt.exam.module and attempt.exam.module.order, "final": attempt.exam.is_final,
+            "score": attempt.score, "sample_score": attempt.sample_score, "passed": attempt.passed,
             "attempt": used, "attempts": attempt.exam.attempts, "submitted_at": attempt.submitted_at,
         })
     return rows

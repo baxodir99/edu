@@ -162,6 +162,9 @@ def issues(course):
             if active < exam.question_count:
                 add("warning", "small_bank", f"\"{module.title}\" testida faol savollar {active} ta, urinishga "
                     f"{exam.question_count} ta kerak.", module_id=module.pk, exam_id=exam.pk)
+    from .final import issues as final_issues
+
+    found.extend(final_issues(course))
     return found
 
 

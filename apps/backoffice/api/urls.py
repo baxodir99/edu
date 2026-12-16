@@ -87,6 +87,9 @@ urlpatterns = [
     path("exams/<str:pk>/questions/template", exams.QuestionTemplateView.as_view()),
     path("exams/<str:pk>/questions/import", exams.QuestionImportView.as_view()),
     path("exam-questions/<str:pk>", exams.QuestionDetailView.as_view()),
+    path("courses/<str:pk>/final-exam", exams.CourseFinalExamView.as_view()),
+    path("exams/<str:pk>/samples", exams.SampleListView.as_view()),
+    path("exam-samples/<str:pk>", exams.SampleDetailView.as_view()),
     path("uploads", content.UploadView.as_view()),
 
     # 9d: foydalanuvchilar, xodimlar, rollar, to'lovlar, sozlamalar

@@ -8,11 +8,15 @@ foydalanuvchi qarorlari (2026-12-14):
 - Bo'lim testi: bankdan tasodifiy savollar, vaqt, `no_return`; urinish topshirilganda sarflanadi;
   siklda urinishlar tugasa bo'lim videolari/matn/PDF/slaydlari nollanadi — qayta ko'rgach yangi sikl.
   To'g'ri javoblar hech qachon qaytarilmaydi.
+- Yakuniy imtihon (10b): o'sha `ExamAttempt` — test savollari (shu bank) va/yoki namunalar (`sample_ids`,
+  baho `SampleRating`). Namuna: aniq — 1, bir pog'ona — `exam.near_points`, ko'p — 0. Har qism o'z o'tish
+  bali bilan, hammasidan o'tish shart. Sikl yo'q — material nollanmaydi. Rasmiy baho talabaga qaytarilmaydi.
 
 Holatlar `progress.recompute()` da hisoblanadi; bu yerda faqat amallar.
 """
 import random
 from datetime import timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -21,10 +25,12 @@ from rest_framework import status
 from apps.accounts.models import User
 from apps.common.exceptions import ApiError
 from apps.common.utils import is_uuid
-from apps.courses.models import ExamOption, ExamQuestion, LessonType, QuizQuestionKind
+from apps.courses.api.serializers import media_url
+from apps.courses.models import ExamOption, ExamQuestion, ExamSample, LessonType, QuizQuestionKind
 
 from ..models import (
-    ExamAnswer, ExamAttempt, ExamGrant, LessonProgress, QuizSubmission, TaskAnswer, TaskStatus, TaskSubmission,
+    ExamAnswer, ExamAttempt, ExamGrant, LessonProgress, QuizSubmission, SampleRating, TaskAnswer, TaskStatus,
+    TaskSubmission,
 )
 from . import activity, progress
 
@@ -256,41 +262,93 @@ def access(state):
     return {"allowed": False, "reason": code, "message": message}
 
 
+FINAL_BLOCKERS = {
+    progress.LOCKED: ("final_locked", "Avval hamma darslar va bo'lim testlarini tugating."),
+    progress.PASSED: ("exam_passed", "Yakuniy imtihondan o'tgansiz."),
+}
+
+
+def final_blocker(state, ended):
+    if state.status == progress.FAILED:
+        if ended:
+            return "course_ended", "Guruh tugagan: yakuniy imtihon qayta ochilmaydi."
+        return "attempts_exhausted", "Urinishlar tugadi: yakuniy imtihondan o'tolmadingiz."
+    return FINAL_BLOCKERS[state.status]
+
+
+def final_access(snap):
+    state = snap.final
+    if state.status == progress.AVAILABLE:
+        return {"allowed": True, "reason": None, "message": None}
+    code, message = final_blocker(state, snap.ended)
+    return {"allowed": False, "reason": code, "message": message}
+
+
+def final_of(snap):
+    if snap.final is None:
+        raise _not_found("Bu kursda yakuniy imtihon yo'q.")
+    return snap.final
+
+
 def start_attempt(enrollment, exam_id):
-    """Joriy urinish bo'lsa o'shani qaytaradi (sahifa yangilansa vaqt qayta boshlanmaydi)."""
+    """Bo'lim testi. Joriy urinish bo'lsa o'shani qaytaradi (sahifa yangilansa vaqt qayta boshlanmaydi)."""
+
+    def pick(snap):
+        state = exam_of(snap, exam_id)
+        return state, (BLOCKERS[state.status] if state.status in BLOCKERS else None)
+
+    return _start(enrollment, pick)
+
+
+def start_final(enrollment):
+    def pick(snap):
+        state = final_of(snap)
+        return state, (None if state.status == progress.AVAILABLE else final_blocker(state, snap.ended))
+
+    return _start(enrollment, pick)
+
+
+def _start(enrollment, pick):
     with transaction.atomic():
         User.objects.select_for_update().get(pk=enrollment.user_id)
         snap = progress.recompute(enrollment)
-        state = exam_of(snap, exam_id)
+        state, blocker = pick(snap)
         if state.open_attempt:
             return state.open_attempt
         if state.status != progress.AVAILABLE:
-            code, message = BLOCKERS[state.status]
-            raise _error(code, message)
+            raise _error(*blocker)
         exam = state.exam
-        bank = list(ExamQuestion.objects.filter(exam=exam, active=True))
-        picked = random.sample(bank, min(exam.question_count, len(bank)))
-        if not exam.shuffle_questions:
-            picked.sort(key=bank.index)
-        order = {}
-        for question in picked:
-            ids = [str(pk) for pk in ExamOption.objects.filter(question=question).values_list("pk", flat=True)]
-            if exam.shuffle_options:
-                random.shuffle(ids)
-            order[str(question.pk)] = ids
+        test, samples = progress.final_parts(exam) if exam.is_final else (True, False)
+        picked, order, sample_ids = [], {}, []
+        if test:
+            bank = list(ExamQuestion.objects.filter(exam=exam, active=True))
+            picked = random.sample(bank, min(exam.question_count, len(bank)))
+            if not exam.shuffle_questions:
+                picked.sort(key=bank.index)
+            for question in picked:
+                ids = [str(pk) for pk in ExamOption.objects.filter(question=question).values_list("pk", flat=True)]
+                if exam.shuffle_options:
+                    random.shuffle(ids)
+                order[str(question.pk)] = ids
+        if samples:
+            pool = [str(pk) for pk in ExamSample.objects.filter(exam=exam, active=True).values_list("pk", flat=True)]
+            count = min(exam.sample_count or len(pool), len(pool))
+            sample_ids = random.sample(pool, count)
+            if not exam.shuffle_questions:
+                sample_ids.sort(key=pool.index)
         now = timezone.now()
         try:
             with transaction.atomic():
                 return ExamAttempt.objects.create(
                     enrollment=enrollment, exam=exam, cycle=state.cycle,
-                    question_ids=[str(q.pk) for q in picked], option_order=order,
+                    question_ids=[str(q.pk) for q in picked], option_order=order, sample_ids=sample_ids,
                     started_at=now, deadline=now + timedelta(minutes=exam.time_limit_min),
                 )
         except IntegrityError:          # parallel so'rov ochib bo'ldi
             return ExamAttempt.objects.get(enrollment=enrollment, exam=exam, submitted_at__isnull=True)
 
 
-def attempt_body(attempt):
+def attempt_body(attempt, request=None):
     questions = {str(q.pk): q for q in ExamQuestion.objects.filter(pk__in=attempt.question_ids)}
     options = {str(o.pk): o for o in ExamOption.objects.filter(question_id__in=attempt.question_ids)}
     chosen = {str(a.question_id): str(a.option_id) for a in attempt.answers.all()}
@@ -303,6 +361,18 @@ def attempt_body(attempt):
                        "options": [{"id": oid, "text": options[oid].text}
                                    for oid in attempt.option_order.get(qid, []) if oid in options]}
                       for qid in attempt.question_ids if qid in questions],
+    } | (_final_attempt(attempt, request) if attempt.exam.is_final else {})
+
+
+def _final_attempt(attempt, request):
+    exam = attempt.exam
+    samples = {str(s.pk): s for s in ExamSample.objects.filter(pk__in=attempt.sample_ids).prefetch_related("media")}
+    return {
+        "kind": "final", "exam_id": exam.pk, "levels": exam.level_list,
+        "ratings": {str(r.sample_id): r.level for r in attempt.ratings.all()},
+        "samples": [{"id": sid, "title": samples[sid].title, "instruction": samples[sid].instruction,
+                     "media": [{"kind": m.kind, "url": media_url(request, m.file)} for m in samples[sid].media.all()]}
+                    for sid in attempt.sample_ids if sid in samples],
     }
 
 
@@ -317,13 +387,17 @@ def _my_attempt(user, attempt_id):
     return attempt
 
 
-def answer(user, attempt_id, question_id, option_id):
+def _close_if_overdue(user, attempt_id):
     with transaction.atomic():         # vaqti o'tgan bo'lsa avval yopamiz (xato bilan birga bekor bo'lmasin)
         attempt = _my_attempt(user, attempt_id)
         if attempt.submitted_at is None and timezone.now() > attempt.deadline + GRACE:
             grade(attempt, auto=True)
     if attempt.submitted_at:
         raise _error("attempt_closed", "Urinish yakunlangan.", http=status.HTTP_409_CONFLICT)
+
+
+def answer(user, attempt_id, question_id, option_id):
+    _close_if_overdue(user, attempt_id)
     with transaction.atomic():
         attempt = _my_attempt(user, attempt_id)
         if attempt.submitted_at:
@@ -343,19 +417,70 @@ def answer(user, attempt_id, question_id, option_id):
     return attempt
 
 
+def rate(user, attempt_id, sample_id, level):
+    """Yakuniy imtihon: namunaga daraja."""
+    _close_if_overdue(user, attempt_id)
+    with transaction.atomic():
+        attempt = _my_attempt(user, attempt_id)
+        if attempt.submitted_at:
+            raise _error("attempt_closed", "Urinish yakunlangan.", http=status.HTTP_409_CONFLICT)
+        if str(sample_id) not in attempt.sample_ids:
+            raise _not_found("Namuna bu urinishda yo'q.")
+        levels = attempt.exam.level_list
+        if level not in levels:
+            raise _invalid({"level": [f"Darajalardan biri: {', '.join(levels)}."]})
+        existing = SampleRating.objects.filter(attempt=attempt, sample_id=sample_id).first()
+        if existing and attempt.exam.no_return:
+            raise _error("answer_locked", "Baholangan namunaga qaytib bo'lmaydi.", http=status.HTTP_409_CONFLICT)
+        if existing:
+            existing.level = level
+            existing.save(update_fields=["level", "answered_at"])
+        else:
+            SampleRating.objects.create(attempt=attempt, sample_id=sample_id, level=level)
+    return attempt
+
+
+def sample_points(level, expert, levels, near):
+    """Aniq mos — 1, bir pog'ona farq — `near`, undan ko'p (yoki baholanmagan) — 0."""
+    if level not in levels or expert not in levels:
+        return Decimal(0)
+    diff = abs(levels.index(level) - levels.index(expert))
+    return Decimal(1) if diff == 0 else Decimal(near) if diff == 1 else Decimal(0)
+
+
+def percent(points, total):
+    return int((Decimal(100) * points / total).quantize(Decimal(1), rounding=ROUND_HALF_UP)) if total else 0
+
+
 def grade(attempt, auto=False):
-    """Baholaydi va yopadi. Sikl tugasa — bo'lim materiallari nollanadi."""
-    correct_ids = {str(qid) for qid in ExamAnswer.objects.filter(attempt=attempt, option__is_correct=True)
-                   .values_list("question_id", flat=True)}
-    total = len(attempt.question_ids)
-    correct = sum(1 for qid in attempt.question_ids if qid in correct_ids)
-    attempt.correct, attempt.total = correct, total
-    attempt.score = round(100 * correct / total) if total else 0
-    attempt.passed = attempt.score >= attempt.exam.pass_score
+    """Baholaydi va yopadi. Bo'lim testida sikl tugasa — bo'lim materiallari nollanadi."""
+    exam = attempt.exam
+    fields = ["passed", "submitted_at", "auto_submitted", "updated_at"]
+    passed = True
+    if attempt.question_ids or not attempt.sample_ids:          # test qismi
+        correct_ids = {str(qid) for qid in ExamAnswer.objects.filter(attempt=attempt, option__is_correct=True)
+                       .values_list("question_id", flat=True)}
+        total = len(attempt.question_ids)
+        correct = sum(1 for qid in attempt.question_ids if qid in correct_ids)
+        attempt.correct, attempt.total = correct, total
+        attempt.score = round(100 * correct / total) if total else 0
+        passed = attempt.score >= exam.pass_score
+        fields += ["correct", "total", "score"]
+    if attempt.sample_ids:                                      # namunalar qismi (yakuniy imtihon)
+        levels = exam.level_list
+        expert = {str(pk): level for pk, level in
+                  ExamSample.objects.filter(pk__in=attempt.sample_ids).values_list("pk", "expert_level")}
+        given = {str(r.sample_id): r.level for r in SampleRating.objects.filter(attempt=attempt)}
+        points = sum((sample_points(given.get(sid), expert.get(sid), levels, exam.near_points)
+                      for sid in attempt.sample_ids), Decimal(0))
+        attempt.sample_points, attempt.sample_total = points, len(attempt.sample_ids)
+        attempt.sample_score = percent(points, attempt.sample_total)
+        passed = passed and attempt.sample_score >= exam.sample_pass_score
+        fields += ["sample_points", "sample_total", "sample_score"]
+    attempt.passed = passed
     attempt.submitted_at, attempt.auto_submitted = timezone.now(), auto
-    attempt.save(update_fields=["correct", "total", "score", "passed", "submitted_at", "auto_submitted",
-                                "updated_at"])
-    if not attempt.passed:
+    attempt.save(update_fields=fields)
+    if not attempt.passed and not exam.is_final:
         used = ExamAttempt.objects.filter(enrollment_id=attempt.enrollment_id, exam_id=attempt.exam_id,
                                           cycle=attempt.cycle, submitted_at__isnull=False).count()
         extra = sum(ExamGrant.objects.filter(enrollment_id=attempt.enrollment_id, exam_id=attempt.exam_id,
@@ -395,6 +520,8 @@ def submit(user, attempt_id):
 
 def result_body(attempt, enrollment):
     snap = progress.recompute(enrollment)
+    if attempt.exam.is_final:
+        return final_result(attempt, snap)
     state = snap.exam(attempt.exam_id)
     correct_ids = {str(qid) for qid in ExamAnswer.objects.filter(attempt=attempt, option__is_correct=True)
                    .values_list("question_id", flat=True)}
@@ -413,3 +540,22 @@ def result_body(attempt, enrollment):
 def last_attempt(enrollment, exam_id):
     return (ExamAttempt.objects.filter(enrollment=enrollment, exam_id=exam_id, submitted_at__isnull=False)
             .select_related("exam").order_by("-submitted_at").first())
+
+
+def final_result(attempt, snap):
+    """Yakuniy imtihon natijasi: qismlar bo'yicha ball va o'tdi/o'tmadi (rasmiy baholar qaytarilmaydi)."""
+    exam, state = attempt.exam, snap.final
+    test = samples = None
+    if attempt.question_ids:
+        test = {"correct": attempt.correct, "total": attempt.total, "score": attempt.score,
+                "pass_score": exam.pass_score, "passed": (attempt.score or 0) >= exam.pass_score}
+    if attempt.sample_ids:
+        samples = {"points": float(attempt.sample_points or 0), "total": attempt.sample_total,
+                   "score": attempt.sample_score, "pass_score": exam.sample_pass_score,
+                   "passed": (attempt.sample_score or 0) >= exam.sample_pass_score}
+    return {
+        "exam_id": exam.pk, "kind": "final", "passed": attempt.passed, "test": test, "samples": samples,
+        "attempts_left": state.attempts_left if state else 0,
+        "failed": bool(state and state.status == progress.FAILED),
+        "submitted_at": ms(attempt.submitted_at), "auto_submitted": attempt.auto_submitted,
+    }

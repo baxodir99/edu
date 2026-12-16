@@ -113,7 +113,7 @@ from django import forms  # noqa: E402
 from unfold.widgets import UnfoldAdminSelectWidget  # noqa: E402
 
 from .models import (  # noqa: E402
-    ExamAnswer, ExamAttempt, ExamGrant, QuizSubmission, TaskAnswer, TaskStatus, TaskSubmission,
+    ExamAnswer, ExamAttempt, ExamGrant, QuizSubmission, SampleRating, TaskAnswer, TaskStatus, TaskSubmission,
 )
 from .services import assessments  # noqa: E402
 
@@ -237,15 +237,32 @@ class ExamAnswerInline(TabularInline):
         return obj.option.is_correct
 
 
+class SampleRatingInline(TabularInline):
+    model = SampleRating
+    extra = 0
+    can_delete = False
+    fields = ("sample", "level", "expert", "answered_at")
+    readonly_fields = fields
+    verbose_name_plural = "namunalar baholari"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="rasmiy baho")
+    def expert(self, obj):
+        return obj.sample.expert_level
+
+
 @admin.register(ExamAttempt)
 class ExamAttemptAdmin(ModelAdmin):
-    inlines = [ExamAnswerInline]
-    list_display = ("candidate", "exam", "cycle", "score", "passed", "started_at", "submitted_at", "auto_submitted")
+    inlines = [ExamAnswerInline, SampleRatingInline]
+    list_display = ("candidate", "exam", "cycle", "score", "sample_score", "passed", "started_at", "submitted_at",
+                    "auto_submitted")
     list_filter = ("passed", "cycle", "enrollment__group")
     search_fields = ("enrollment__user__full_name", "enrollment__user__phone")
     list_select_related = ("enrollment__user", "exam__module")
     readonly_fields = ("enrollment", "exam", "cycle", "started_at", "deadline", "submitted_at", "auto_submitted",
-                       "correct", "total", "score", "passed")
+                       "correct", "total", "score", "sample_points", "sample_total", "sample_score", "passed")
     fields = readonly_fields
 
     def has_add_permission(self, request):

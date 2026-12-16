@@ -10,10 +10,13 @@ EduFlow spetsifikatsiyasi, 4.2–4.4. Farqlari (foydalanuvchi qarori, 2026-12-12
 Har dars turining materiali alohida jadvalda (OneToOne, `lesson` — PK). Dars turi
 yaratilgandan keyin o'zgarmaydi (progress dars id'siga bog'lanadi).
 """
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 
 import nh3
 
@@ -521,9 +524,20 @@ class PartMedia(Ordered):
 
 
 class Exam(BaseModel):
-    """Bo'lim nazorati (modul testi). Talaba ilovasida `quiz` deb ataladi (`examId` = quizId)."""
+    """Bo'lim nazorati (modul testi) YOKI kursning yakuniy imtihoni (10b) — bittasi: `module` yoki `course`.
 
-    module = models.OneToOneField(Module, verbose_name="bo'lim", on_delete=models.CASCADE, related_name="exam")
+    Bo'lim testi talaba ilovasida `quiz` deb ataladi (`examId` = quizId); doim faqat test qismi.
+    Yakuniy imtihon (foydalanuvchi qarori, 2026-12-16): test qismi (`has_test`, shu bank) va/yoki namunalarni
+    baholash qismi (`has_samples`, `samples`) — ikkalasi bo'lsa har birining o'z o'tish bali, ikkalasidan ham
+    o'tish shart. Namuna balli: aniq mos — 1, bir pog'ona farq — `near_points`, undan ko'p — 0;
+    ball = yig'indi / namunalar × 100%. Qayta ko'rish sikli YO'Q: urinishlar tugasa "o'tolmadi",
+    admin qo'shimcha urinish beradi (`learning.ExamGrant`).
+    """
+
+    module = models.OneToOneField(Module, verbose_name="bo'lim", on_delete=models.CASCADE, related_name="exam",
+                                  null=True, blank=True)
+    course = models.OneToOneField(Course, verbose_name="kurs (yakuniy imtihon)", on_delete=models.CASCADE,
+                                  related_name="final_exam", null=True, blank=True)
     title = models.CharField("nomi", max_length=255, blank=True, help_text="Bo'sh bo'lsa bo'lim nomi.")
     question_count = models.PositiveIntegerField(
         "savollar soni", default=25, validators=[MinValueValidator(1)],
@@ -540,13 +554,48 @@ class Exam(BaseModel):
     shuffle_questions = models.BooleanField("savollarni aralashtirish", default=True)
     shuffle_options = models.BooleanField("variantlarni aralashtirish", default=True)
     no_return = models.BooleanField("javob berilgan savolga qaytib bo'lmaydi", default=True)
+    # yakuniy imtihon qismlari (bo'lim testida doim: test bor, namunalar yo'q)
+    has_test = models.BooleanField("test qismi", default=True)
+    has_samples = models.BooleanField("namunalarni baholash qismi", default=False)
+    sample_count = models.PositiveIntegerField(
+        "namunalar soni", default=0, help_text="Har urinishda faol namunalardan shuncha tasodifiy; 0 — hammasi.")
+    sample_pass_score = models.PositiveIntegerField(
+        "namunalar o'tish bali (%)", default=70, validators=[MinValueValidator(1), MaxValueValidator(100)])
+    near_points = models.DecimalField(
+        "bir pog'ona farq uchun ball", max_digits=3, decimal_places=2, default=Decimal("0.50"),
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("1"))],
+        help_text="Aniq mos — 1, bir pog'ona farq — shu ball, undan ko'p — 0.")
+    levels = models.CharField("darajalar", max_length=100, default=DEFAULT_LEVELS,
+                              help_text="Namunalar uchun, vergul bilan, pastdan yuqoriga.")
 
     class Meta:
-        verbose_name = "bo'lim testi"
-        verbose_name_plural = "bo'lim testlari"
+        verbose_name = "bo'lim testi / yakuniy imtihon"
+        verbose_name_plural = "bo'lim testlari va yakuniy imtihonlar"
+        constraints = [
+            models.CheckConstraint(
+                condition=(Q(module__isnull=False, course__isnull=True) | Q(module__isnull=True, course__isnull=False)),
+                name="exam_module_or_course"),
+        ]
 
     def __str__(self):
+        if self.is_final:
+            return self.title or f"Yakuniy imtihon — {self.course.title}"
         return self.title or self.module.title
+
+    @property
+    def is_final(self):
+        return self.course_id is not None
+
+    @property
+    def level_list(self):
+        return level_list(self.levels)
+
+    def clean(self):
+        if self.is_final:
+            if not (self.has_test or self.has_samples):
+                raise ValidationError({"has_test": "Kamida bitta qism bo'lsin: test yoki namunalarni baholash."})
+            if self.has_samples and len(self.level_list) < 2:
+                raise ValidationError({"levels": "Kamida ikkita daraja kerak (masalan: A2, B1, B2, C1)."})
 
 
 class Difficulty(models.TextChoices):
@@ -580,6 +629,48 @@ class ExamOption(Ordered):
 
     def __str__(self):
         return self.text
+
+
+class ExamSample(Ordered):
+    """Yakuniy imtihon namunasi (yozuv/rasm/fayl): talaba darajasini baholaydi. `expert_level` — rasmiy baho,
+    talabaga HECH QACHON ko'rsatilmaydi (bo'lim testidagi to'g'ri javob kabi; qayta topshirishda ko'chirmasin)."""
+
+    exam = models.ForeignKey(Exam, verbose_name="imtihon", on_delete=models.CASCADE, related_name="samples")
+    title = models.CharField("nomi", max_length=255)
+    instruction = models.TextField("ko'rsatma", blank=True)
+    expert_level = models.CharField("rasmiy baho", max_length=10)
+    active = models.BooleanField("faol", default=True, help_text="Nofaol namuna urinishlarga tushmaydi.")
+
+    class Meta(Ordered.Meta):
+        verbose_name = "imtihon namunasi"
+        verbose_name_plural = "imtihon namunalari"
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        if self.exam_id and self.expert_level not in self.exam.level_list:
+            raise ValidationError({"expert_level": f"Darajalardan biri: {', '.join(self.exam.level_list)}."})
+
+
+class SampleMedia(Ordered):
+    sample = models.ForeignKey(ExamSample, verbose_name="namuna", on_delete=models.CASCADE, related_name="media")
+    kind = models.CharField("turi", max_length=5, choices=MediaKind.choices)
+    file = models.FileField("fayl", upload_to="exams/samples/")
+
+    class Meta(Ordered.Meta):
+        verbose_name = "namuna fayli"
+        verbose_name_plural = "namuna fayllari"
+
+    def __str__(self):
+        return self.file.name.rsplit("/", 1)[-1] if self.file else self.get_kind_display()
+
+    def clean(self):
+        if self.file and self.kind:
+            extension = self.file.name.rsplit(".", 1)[-1].lower()
+            allowed = MEDIA_EXTENSIONS[self.kind]
+            if extension not in allowed:
+                raise ValidationError({"file": f"{self.get_kind_display()} uchun: {', '.join(allowed)}."})
 
 
 class Review(BaseModel):

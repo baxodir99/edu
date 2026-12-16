@@ -242,7 +242,7 @@ class ServiceTests(Base):
         self.assertEqual(issuing.issue(free, self.admin), (None, issuing.NO_GROUP))
         self.assertEqual(issuing.deny(free, self.admin), issuing.NO_GROUP)
         empty = Course.objects.create(title="Bo'sh", category="X", hours=1, mentor=self.course.mentor)
-        snap = type("Snap", (), {"rows": [], "exams": []})()
+        snap = type("Snap", (), {"rows": [], "exams": [], "final": None})()
         self.assertEqual(issuing.recommendation(snap), (False, ["kursda dars yo'q"]))
         self.assertFalse(issuing.close_chat_if_done(make_group(empty), self.admin))   # chat yo'q
 

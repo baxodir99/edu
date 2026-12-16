@@ -40,6 +40,11 @@ class SeedDemoTests(TestCase):
         self.assertEqual(ExamOption.objects.count(), ExamQuestion.objects.count() * 4)
         self.assertTrue(all(pdf.page_count > 1 for pdf in LessonPdf.objects.all()))
         self.assertTrue(Slide.objects.exists())
+        # yakuniy imtihon (10b): Speaking kursida — test + namunalar (rasmiy baho darajalardan)
+        final = Course.objects.get(order=1).final_exam
+        self.assertTrue(final.has_test and final.has_samples)
+        self.assertEqual((final.bank.count(), final.samples.count()), (12, 5))
+        self.assertTrue(all(s.expert_level in final.level_list and s.media.exists() for s in final.samples.all()))
 
         from apps.admissions.models import Application, CourseGroup
         from apps.learning.models import Enrollment

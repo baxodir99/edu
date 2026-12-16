@@ -4,16 +4,18 @@
 Eslatma: har talabaga ~6 so'rov (urinishlar, javoblar, progress). 200 kishilik guruhda sezilarli —
 kerak bo'lsa 11-bosqichda kesh (spets: 60 soniya) qo'shiladi.
 """
-from apps.learning.services.progress import COMPLETED, course_modules, recompute
+from apps.learning.services.progress import COMPLETED, course_final, course_modules, recompute
 
 
 def snapshots(enrollments):
     """{enrollment.pk: Snapshot}"""
-    modules_by_course, result = {}, {}
+    structure, result = {}, {}
     for enrollment in enrollments:
-        if enrollment.course_id not in modules_by_course:
-            modules_by_course[enrollment.course_id] = course_modules(enrollment.course_id)
-        result[enrollment.pk] = recompute(enrollment, modules_by_course[enrollment.course_id])
+        if enrollment.course_id not in structure:
+            structure[enrollment.course_id] = (course_modules(enrollment.course_id),
+                                               course_final(enrollment.course_id))
+        modules, final = structure[enrollment.course_id]
+        result[enrollment.pk] = recompute(enrollment, modules, final)
     return result
 
 
@@ -28,6 +30,7 @@ def summary(snap):
         "progress": round(100 * done / len(rows)) if rows else 0,
         "lessons_done": done, "lessons_total": len(rows),
         "exams_passed": sum(1 for exam in snap.exams if exam.passed), "exams_total": len(snap.exams),
+        "final_exam": snap.final and exam_body(snap.final),
         "current_lesson": current and {"id": current.lesson.pk, "title": current.lesson.title,
                                        "module_order": current.module.order, "state": current.state},
     }

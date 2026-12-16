@@ -43,6 +43,9 @@ def recommendation(snap):
     failed = sum(1 for exam in snap.exams if not exam.passed)
     if failed:
         reasons.append(f"{failed} ta bo'lim testi o'tilmagan")
+    if snap.final is not None and not snap.final.passed:
+        reasons.append("yakuniy imtihondan o'tolmadi" if snap.final.status == "failed"
+                       else "yakuniy imtihon topshirilmagan")
     if not snap.rows:
         reasons.append("kursda dars yo'q")
     return not reasons, reasons

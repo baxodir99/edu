@@ -59,6 +59,40 @@ def quiz_body(state, attempt_body=None):
     }
 
 
+def final_state(state):
+    """Kurs ro'yxatidagi qisqa holat (`enrollment.finalExam`); kursda yakuniy imtihon bo'lmasa `null`."""
+    if state is None:
+        return None
+    return {
+        "exam_id": state.exam.pk,
+        "status": state.status,          # locked | available | passed | failed
+        "attempts_used": state.attempts_used,
+        "attempts_allowed": state.attempts_allowed,
+        "attempts_left": state.attempts_left,
+        "in_progress": state.open_attempt is not None,
+    }
+
+
+def final_body(snap, access, last_result=None):
+    """`GET /courses/{id}/final-exam`: qismlar, qoidalar, holat. Savollar/namunalar — faqat urinishda."""
+    from ..services.progress import final_parts
+
+    state = snap.final
+    exam = state.exam
+    test, samples = final_parts(exam)
+    return {
+        "id": exam.pk, "kind": "final", "title": exam.title or "Yakuniy imtihon",
+        **final_state(state), "access": access,
+        "time_limit": exam.time_limit_min * 60, "no_return": exam.no_return,
+        "test": {"question_count": min(exam.question_count, exam.active_questions),
+                 "pass_score": exam.pass_score} if test else None,
+        "samples": {"count": min(exam.sample_count or exam.active_samples, exam.active_samples),
+                    "pass_score": exam.sample_pass_score, "levels": exam.level_list,
+                    "exact_points": 1, "near_points": float(exam.near_points)} if samples else None,
+        "last_result": last_result,
+    }
+
+
 def group_info(group):
     if group is None:
         return None
@@ -84,6 +118,7 @@ def enrollment_body(snap):
         "next_lesson_id": snap.next_lesson_id,
         "lessons": [lesson_state(row) for row in snap.rows],
         "exams": [exam_state(state) for state in snap.exams],
+        "final_exam": final_state(snap.final),
         "certificate": certificate_state(enrollment),
     }
 
@@ -182,3 +217,7 @@ class TaskInput(serializers.Serializer):
 
 class OptionInput(serializers.Serializer):
     option_id = serializers.UUIDField()
+
+
+class LevelInput(serializers.Serializer):
+    level = serializers.CharField(max_length=10)
