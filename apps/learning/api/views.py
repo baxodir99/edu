@@ -255,3 +255,21 @@ class RatingView(APIView):
         data.is_valid(raise_exception=True)
         attempt = assessments.rate(request.user, attempt_id, sample_id, data.validated_data["level"].strip())
         return Response(assessments.attempt_body(attempt, request))
+
+
+# ---------------------------------------------------------------- 10c: profil statistikasi
+
+from ..services.stats import profile_stats  # noqa: E402
+
+StatsBody = inline_serializer("ProfileStats", {
+    "courses_completed": serializers.IntegerField(),
+    "hours_learned": serializers.FloatField(help_text="Bajarilgan darslar davomiyligi, soat."),
+    "streak_days": serializers.IntegerField(help_text="Ketma-ket faol kunlar."),
+    "active_today": serializers.BooleanField(),
+})
+
+
+class StatsView(APIView):
+    @extend_schema(tags=["learning"], responses=StatsBody, summary="Profil statistikasi")
+    def get(self, request):
+        return Response(profile_stats(request.user))

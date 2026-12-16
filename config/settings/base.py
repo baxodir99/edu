@@ -46,6 +46,7 @@ LOCAL_APPS = [
     "apps.uploads",
     "apps.siteconfig",
     "apps.certificates",
+    "apps.notifications",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
@@ -208,6 +209,9 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 # Talabalarni Excel'dan guruhga biriktirish: yangi talabaga login va parol yuboriladimi (9e).
 CANDIDATE_IMPORT_SMS = env.bool("CANDIDATE_IMPORT_SMS", default=True)
 CANDIDATE_IMPORT_EMAIL = env.bool("CANDIDATE_IMPORT_EMAIL", default=True)
+# talabaga bildirishnomalar (10c): kanalni butunlay o'chirish; sayt ichidagisi doim yoziladi
+NOTIFY_SMS = env.bool("NOTIFY_SMS", default=True)
+NOTIFY_EMAIL = env.bool("NOTIFY_EMAIL", default=True)
 # Talaba sayti manzili (xabarlarda), masalan https://edu.ilmiymarkaz.uz
 SITE_URL = env("SITE_URL", default="")
 # Backendning ochiq manzili (masalan https://api.edu.ilmiymarkaz.uz) — sertifikat QR kodi PDF faylga olib boradi:

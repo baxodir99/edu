@@ -2,7 +2,8 @@
 
 Faqat STANDART qiymatlar: yangi video/kichik test/bo'lim testi yaratilganda shulardan olinadi; mavjudlari
 o'zgarmaydi (har biri o'z sozlamasini saqlaydi). Dizayndagi "3-urinishdan keyin to'xtatish", "videoni
-tezlashtirishni taqiqlash" (bizda `no_seek` darsda), Telegram/SMS bildirishnomalar — yo'q.
+tezlashtirishni taqiqlash" (bizda `no_seek` darsda), Telegram — yo'q. Talabaga bildirishnomalar — 10c
+(`apps/notifications`; bu yerda faqat jonli dars eslatmasi vaqti).
 """
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -23,6 +24,9 @@ class SiteConfig(models.Model):
     live_link_before_min = models.PositiveIntegerField(
         "jonli dars havolasi ochilishi (daqiqa oldin)", default=0, validators=[MaxValueValidator(1440)],
         help_text="0 — havola doim ko'rinadi (vaqt qo'yilmagan bo'lsa ham).")
+    live_reminder_min = models.PositiveIntegerField(
+        "jonli dars eslatmasi (daqiqa oldin)", default=60, validators=[MaxValueValidator(1440)],
+        help_text="Talabalarga sayt + SMS eslatma (cron `send_live_reminders`). 0 — yuborilmaydi.")
     task_late_hours = models.PositiveIntegerField(
         "topshiriq tekshiruvi kechikdi (soat)", default=48, validators=[MinValueValidator(1)],
         help_text="Bosh sahifada \"kechikkan\" deb ko'rsatiladi.")

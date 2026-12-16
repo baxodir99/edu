@@ -46,6 +46,7 @@ class SettingsInput(serializers.Serializer):
     exam_attempts = serializers.IntegerField(min_value=1, required=False)
     exam_pass_score = serializers.IntegerField(min_value=1, max_value=100, required=False)
     live_link_before_min = serializers.IntegerField(min_value=0, max_value=1440, required=False)
+    live_reminder_min = serializers.IntegerField(min_value=0, max_value=1440, required=False)
     task_late_hours = serializers.IntegerField(min_value=1, required=False)
     certificate_number_start = serializers.IntegerField(min_value=0, required=False)
     certificate_register_start = serializers.IntegerField(min_value=0, required=False)
