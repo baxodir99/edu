@@ -1140,6 +1140,66 @@ faol arizasi bor.
 
 ---
 
+## 10a-bosqich: sertifikat ✅ (2026-12-16)
+
+Foydalanuvchi qarorlari: sertifikatni **admin belgilaydi, tizim tavsiya qiladi**; PDF registration'dagidek, imzo
+o'rnida QR. Yakuniy imtihon — 10b (test va/yoki namunalarni baholash; formula keyin).
+
+- **Tavsiya** (`recommended`): barcha darslar bajarilgan va barcha bo'lim testlari o'tilgan; aks holda `reasons`
+  (masalan `["3 ta dars bajarilmagan", "1 ta bo'lim testi o'tilmagan"]`). Tavsiya — maslahat: admin tavsiyasiz ham
+  bera oladi.
+- **Qaror** (`decision`): `issued` — sertifikat yaratiladi (raqam, PDF); `denied` — talabada "o'qidingiz, lekin
+  o'tolmadingiz"; `null` — hali qaror yo'q. Berilgan sertifikatni o'chirib bo'lmaydi — bekor qilinadi.
+- Guruhdagi hammaga qaror qilingach **guruh chati yopiladi** (`chatClosed: true`).
+- **Raqamlash** (registration mantig'i): `MO 100001` — tarix bo'yicha davom etadi; qayd raqami — yil bo'yicha
+  (sertifikat berilgan sana yili). Edu registration bilan to'qnashmasligi uchun alohida oraliqdan: oraliq boshi
+  Sozlamalarda (`certificateNumberStart`, `certificateRegisterStart`, standart 100000). Raqam hech qachon
+  takrorlanmaydi va qayta ishlatilmaydi (bekor qilinganniki ham).
+- Sertifikatdagi ma'lumot berilgan paytdagidek saqlanadi (F.I.Sh. — IIV ma'lumotidan, kurs nomi, soat, guruh
+  sanalari) — kurs keyin o'zgarsa ham sertifikat o'zgarmaydi.
+
+### Admin (`candidates`: ko'rish — `view`, qaror — `update`, bekor qilish — `delete`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /groups/{id}/certificates` | `{groupFinished, counts {total, recommended, issued, denied, undecided}, items}` |
+| `POST /groups/{id}/certificates` | `{action: issue\|deny\|clear, enrollmentIds?: [], recommended?: true, issuedOn?: "YYYY-MM-DD", note?}` → `{done, skipped: [{enrollmentId, candidate, reason}], chatClosed, ...ro'yxat}` |
+| `GET /certificates?q=&courseId=&groupId=&year=&valid=true\|false&sort=number\|issuedOn` | reestr (`q` — raqam, F.I.Sh., telefon, JShShIR) |
+| `GET /certificates/{id}` · `GET /certificates/{id}/pdf` | |
+| `POST /certificates/{id}/revoke` `{reason}` | bekor qilish; qaror bo'shaydi — qayta berilsa YANGI raqam |
+
+`items[]`: `{enrollmentId, candidate, status, progress, lessonsDone, lessonsTotal, examsPassed, examsTotal,
+recommended, reasons, decision, decidedAt, decisionNote, certificate}`. `recommended: true` bilan `issue` — tavsiya
+qilingan va hali qaror qilinmaganlarning hammasiga. Guruhda bo'lmagan id → `422 NOT_IN_GROUP`.
+
+Sertifikat: `{id, number: "MO 100001", registerNumber, registerYear, code, fullName, candidate, course, group,
+courseTitle, hours, startsOn, endsOn, issuedOn, valid, revokedAt, revokedReason}`.
+
+Sozlamalar (`GET/PATCH /settings`) — yangi guruh `certificate`: `certificateNumberStart`,
+`certificateRegisterStart`, `certificateSignerTitle` (standart "Boshliq"), `certificateSignerName` (standart "Lutfiyev N.G'").
+
+### Talaba (`/api/v1`)
+
+| So'rov | Izoh |
+|---|---|
+| `GET /certificates` | `{items: [{id, number, registerNumber, fullName, courseId, courseTitle, group {id, title}, hours, startsOn, endsOn, issuedOn, valid, verifyCode}]}` |
+| `GET /certificates/{id}/pdf` | faqat o'ziniki |
+| `GET /enrollments`, `GET /courses/{id}/enrollment` | yangi maydon `certificate: {decision: issued\|denied\|null, id, number, issuedOn}` |
+
+### Ochiq tekshirish (QR) — tokensiz
+
+| So'rov | Izoh |
+|---|---|
+| `GET /certificates/verify/{code}` | `{valid, number, registerNumber, fullName, courseId, courseTitle, group, hours, startsOn, endsOn, issuedOn, revokedAt}`; topilmasa `404` |
+| `GET /certificates/verify/{code}/pdf` | bekor qilingan bo'lsa `410 CERTIFICATE_REVOKED` |
+
+`code` — 32 belgili tasodifiy kod. **QR ichida — to'g'ridan-to'g'ri PDF fayl yo'li** (registration'dagidek,
+foydalanuvchi qarori 2026-12-16): `BACKEND_URL/api/v1/certificates/verify/{code}/pdf`. Tekshirish sahifasi hozircha
+QILINMAYDI; keyin yagona tekshirish sahifasi bo'lganda `.env` dagi `CERTIFICATE_VERIFY_URL` bilan almashtiriladi.
+`GET /certificates/verify/{code}` (JSON) o'sha sahifa uchun tayyor turadi.
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
@@ -1147,7 +1207,7 @@ boshlanganda shakllari aniqlashtirilib, shu yerga yoziladi.
 
 | Bosqich | Endpointlar |
 |---|---|
-| 10. Yakuniy imtihon, sertifikat | `GET /final-exam/{courseId}`, `POST …/submit`, `GET /certificates`, `GET /verify/{number}` (ochiq) |
+| 10b. Yakuniy imtihon | test va/yoki namunalarni baholash (kursga moslab); namuna balli formulasi — foydalanuvchi bilan; natija sertifikat tavsiyasiga qo'shiladi |
 | Keyin |  `GET /me/stats`, `GET/PATCH /me/notifications` |
 
 Frontendda hozir yo'q, qo'shilishi kerak bo'lgan sahifalar: guruh tanlash,

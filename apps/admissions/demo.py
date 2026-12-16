@@ -22,8 +22,10 @@ CANDIDATES = [
 
 
 def clear():
+    from apps.certificates import demo as certificates_demo
     from apps.payments.models import Invoice
 
+    certificates_demo.clear()
     Invoice.objects.all().delete()
     Application.objects.all().delete()
     Enrollment.objects.all().delete()

@@ -12,6 +12,11 @@ class EnrollmentStatus(models.TextChoices):
     SUSPENDED = "suspended", "O'tolmadi"
 
 
+class CertificateDecision(models.TextChoices):
+    ISSUED = "issued", "Beriladi"
+    DENIED = "denied", "Berilmaydi"
+
+
 class Enrollment(BaseModel):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name="talaba", on_delete=models.PROTECT, related_name="enrollments"
@@ -29,6 +34,13 @@ class Enrollment(BaseModel):
     last_activity_at = models.DateTimeField(
         "oxirgi faollik", null=True, blank=True, editable=False,
         help_text="Talaba kurs bilan oxirgi marta ishlagan vaqt (≈5 daq aniqlikda).")
+    # Sertifikat qarori (10a) — admin belgilaydi; `status` (o'qish holati) undan alohida, avtomatik.
+    certificate_decision = models.CharField("sertifikat qarori", max_length=10, blank=True,
+                                            choices=CertificateDecision.choices, editable=False)
+    decided_at = models.DateTimeField("qaror vaqti", null=True, blank=True, editable=False)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="qaror qildi", null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name="+", editable=False)
+    decision_note = models.CharField("qaror izohi", max_length=255, blank=True, editable=False)
 
     class Meta:
         verbose_name = "o'qish"

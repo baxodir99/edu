@@ -84,7 +84,19 @@ def enrollment_body(snap):
         "next_lesson_id": snap.next_lesson_id,
         "lessons": [lesson_state(row) for row in snap.rows],
         "exams": [exam_state(state) for state in snap.exams],
+        "certificate": certificate_state(enrollment),
     }
+
+
+def certificate_state(enrollment):
+    """Sertifikat qarori (10a): `issued` — sertifikat bor; `denied` — "o'qidingiz, lekin o'tolmadingiz";
+    `null` — hali qaror yo'q (tekin kursda doim `null`)."""
+    decision = enrollment.certificate_decision or None
+    certificate = (enrollment.certificates.filter(revoked_at__isnull=True).first()
+                   if decision == "issued" else None)
+    return {"decision": decision, "id": certificate and certificate.pk,
+            "number": certificate and certificate.display_number,
+            "issued_on": certificate and certificate.issued_on}
 
 
 def _file(request, field):

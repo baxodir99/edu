@@ -26,6 +26,18 @@ class SiteConfig(models.Model):
     task_late_hours = models.PositiveIntegerField(
         "topshiriq tekshiruvi kechikdi (soat)", default=48, validators=[MinValueValidator(1)],
         help_text="Bosh sahifada \"kechikkan\" deb ko'rsatiladi.")
+    # Sertifikat (10a). Raqamlar registration'dagi "MO" bilan to'qnashmasligi uchun edu'ga alohida katta oraliq.
+    certificate_number_start = models.PositiveBigIntegerField(
+        "sertifikat raqami: oraliq boshi", default=100000,
+        help_text="Keyingi raqam = max(shu son, eng katta berilgan raqam) + 1. Yil bilan nollanmaydi (MO 100001…).")
+    certificate_register_start = models.PositiveIntegerField(
+        "qayd raqami: oraliq boshi", default=100000,
+        help_text="Har yil alohida: max(shu son, shu yil berilgan eng katta qayd raqami) + 1.")
+    certificate_signer_title = models.CharField("sertifikat: rahbar lavozimi", max_length=100, default="Boshliq",
+                                                blank=True)
+    certificate_signer_name = models.CharField("sertifikat: rahbar F.I.Sh.", max_length=100, blank=True,
+                                               default="Lutfiyev N.G'",
+                                               help_text="Imzo o'rnida QR kod turadi (registration'dagidek).")
     updated_at = models.DateTimeField("o'zgartirilgan", auto_now=True)
 
     class Meta:
