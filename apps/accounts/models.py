@@ -51,6 +51,8 @@ class User(AbstractBaseUser, PermissionsMixin):
         help_text="Faqat xodimda: admin panelda nimani ko'ra va qila olishi.",
     )
     is_active = models.BooleanField("faol", default=True)
+    blocked_at = models.DateTimeField("bloklangan", null=True, blank=True)
+    blocked_reason = models.CharField("bloklash sababi", max_length=255, blank=True)
     is_staff = models.BooleanField("admin panelga kiradi", default=False, editable=False)
     date_joined = models.DateTimeField("ro'yxatdan o'tgan", default=timezone.now)
 

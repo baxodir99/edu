@@ -44,6 +44,7 @@ LOCAL_APPS = [
     "apps.learning",
     "apps.payments",
     "apps.uploads",
+    "apps.siteconfig",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 

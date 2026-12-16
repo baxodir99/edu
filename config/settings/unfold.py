@@ -31,6 +31,11 @@ NAVIGATION = [
                 "link": reverse_lazy("admin:staff_role_changelist"),
             },
             {
+                "title": "Sozlamalar",
+                "icon": "settings",
+                "link": reverse_lazy("admin:siteconfig_siteconfig_changelist"),
+            },
+            {
                 "title": "Amallar jurnali",
                 "icon": "history",
                 "link": reverse_lazy("admin:staff_auditlog_changelist"),

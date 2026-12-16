@@ -75,7 +75,8 @@ Namuna mentorlar (`seed_demo`): `998900000011–13` / `mentor11–13@edu.test`, 
 | 9a. Admin API: kirish, rollar + mentorlik, jurnal, bosh sahifa, arizalar, guruhlar (+Excel), talabalar (+SMS, guruh almashtirish, qo'shimcha urinish), topshiriqlar, Zoom dars + qatnashuv | ✅ 2026-12-15 — branch `phase-9a-admin-api`, `main` ga c7e7cec; 225 test, qamrov 97%. Dizayn (admin panel artifact) bo'yicha qayta ko'rildi |
 | 9b. Muhokama: guruh chati (bitta guruhga bitta), mentor javobi, moderatsiya; tugab sertifikat berilgach yopiladi | ✅ 2026-12-15 — branch `phase-9b-discussions`, `main` ga 41ffdf8; 246 test, qamrov 98% |
 | 9c. Admin API: kontent (kurs, bo'lim, dars, material, test banki + Excel, modul nazorati statistikasi, fayl yuklash) | ✅ 2026-12-15 — branch `phase-9c-content`, `main` ga 0e47015; 263 test, qamrov 98% |
-| 9d. Admin API: foydalanuvchilar, xodimlar/rollar, to'lovlar, sozlamalar; talabalarni Excel'dan (Django admin) | ⏳ |
+| 9d. Admin API: foydalanuvchilar, xodimlar/rollar, to'lovlar, sozlamalar | ✅ 2026-12-15 — branch `phase-9d-admin`; 275 test, qamrov 98%, jonli serverda tekshirildi |
+| 9e. Talabalarni Excel'dan yuklash (Django admin) | ⏳ ustunlar registration profili bo'yicha — foydalanuvchi bilan aniqlanmoqda |
 | 10. Sertifikat · 11. Infra | ⏳ |
 
 ### Spetsifikatsiyadan farqlar (foydalanuvchi qarorlari, 2026-12-12…14)
@@ -229,6 +230,18 @@ Commit/push — faqat foydalanuvchi aytganda.
   o'sha faylga yo'naltiradi (nusxa yo'q). Almashtirilgan eski fayl diskda qoladi. Biriktirilmaganlari —
   `cleanup_uploads` (cron, kuniga bir marta). Serverda nginx `client_max_body_size` ≥ 500M (video).
 - Admin API'da JSON `null` — `HttpResponse(b"null")` (DRF `Response(None)` bo'sh tana beradi).
+- **Bloklash (9d):** `User.is_active=False` + `blocked_at`/`blocked_reason`; tokenlar `revoke_all_tokens()` bilan bekor.
+  To'g'ri parol bilan kirsa `403 ACCOUNT_BLOCKED` (`authentication.services.accounts.blocked_error`), noto'g'ri
+  parolda — oddiy `INVALID_CREDENTIALS` (blok holati parolsiz oshkor bo'lmasin). Oxirgi faol super admin va
+  o'zini bloklash taqiqlangan (`staff/services/people.py`).
+- Admin API'da JShShIR/pasport NIQOBLANGAN (`backoffice/api/people.mask_pinfl/mask_passport`); qidiruv to'liq
+  JShShIR bilan ishlaydi, lekin javobga to'liq qiymat chiqmasin.
+- `apps/siteconfig` — `SiteConfig` yagona qator (pk=1), `services.config.get()` 60 s keshda (`siteconfig:v1`;
+  admin/`save()` keshni tozalaydi). Standart qiymatlar faqat YANGI video/kichik test/bo'lim testiga qo'yiladi
+  (`editor._save_video`, `save_quiz`, `bank.save_exam`) — mavjudlari o'zgarmaydi. `live_link_before_min`
+  (talaba `material` javobida `joinUrl`, 0 = doim) va `task_late_hours` (bosh sahifa) darhol amal qiladi.
+  Yangi sozlama qo'shilsa: model + `config.FIELDS` + `preferences.SettingsInput`.
+- `issue_tokens()` `last_login` ni yozadi (foydalanuvchilar ro'yxatida "oxirgi kirish").
 
 ## Tarix
 
@@ -247,3 +260,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-15 | Dizayn (admin panel artifact) bilan solishtirildi, foydalanuvchi qarorlari: mentor rol emas (guruhga biriktirish), rollar — adminga yordamchilar (hamma guruh), atamalar talaba/mentor, muhokama — guruh chati (9b), qolgan farqlarda oldingi qarorlar. 9a qayta: `access` (rol + mentorlik, bo'lim × amal bo'yicha kesish), bo'limlar dizayn bo'yicha (11 ta), boshlang'ich rollar (Kontent menejeri, Moderator, Moliyachi), `/students` → `/candidates`, "nomzod" → "talaba" (verbose migratsiyalar); qo'shildi: tablar sonlari, ariza `shortId`, guruh ko'rsatkichlari + ortda qolganlar + Excel, qatnashuv → "o'tkazildi", talabaga SMS / guruhni almashtirish / qo'shimcha urinish (`ExamGrant`), faollik (`last_activity_at`, `ActivityDay`), bosh sahifa (tushum, haftalik faollik, kurslar progressi, so'nggi testlar). 225 test, qamrov 97%. Jonli serverda tekshirildi |
 | 2026-12-15 | 9a `main` ga (c7e7cec), push. 9b (`phase-9b-discussions`): `apps/discussions` — `GroupChat` (guruhga bitta, yopiladi), `Message` (javob, mahkamlash, yashirish, yumshoq o'chirish), `MessageReport`; talaba API (`/groups/{id}/chat`, xabarlar kursor bilan, yozish 10/daq, o'chirish, shikoyat); admin API `/discussions` (ro'yxat, javobsiz/shikoyat/yashirilgan filtrlari, mentor javobi, mahkamlash, yashirish, o'chirish — faqat rol, yopish/ochish, shikoyatlar); bosh sahifada `discussions`; Unfold: chatlar, xabarlar, shikoyatlar; seed_demo — davom etayotgan guruh chati. 246 test, qamrov 98% |
 | 2026-12-15 | 9b `main` ga (41ffdf8), push. 9c (`phase-9c-content`): `apps/uploads` (`Media`, `POST /uploads`, tekshiruv: PDF sahifalari, rasm; `cleanup_uploads`); `courses/services/editor.py` (kurs, bo'lim, dars, material 5 tur, kichik test, topshiriq; tartib; talaba izi bo'lsa 409) va `bank.py` (bo'lim testi, savollar, Excel shablon/import, statistika); admin API: `/courses` (+nashr tekshiruvi `issues`), `/mentors`, `/modules`, `/lessons` (+material/quiz/assignment), `/exams` (+savollar, import, statistika). Dizayndan olinmadi: kontent kutubxonasi/versiyalar, 3-urinishdan keyin to'xtatish |
+| 2026-12-15 | 9c `main` ga (0e47015), push. Frontchiga lokal server uchun `edu/backend-local` worktree (`main`). 9d (`phase-9d-admin`): `accounts.User.blocked_at/blocked_reason`, `ACCOUNT_BLOCKED`; `staff/services/people.py` (bloklash, xodim qo'shish/o'zgartirish/parol, rollar; super admin himoyasi); admin API `/users` (+eksport, profil, bloklash), `/staff`, `/roles`, `/payments` (+oy hisoboti, eksport, billing'dan tekshirish, qo'lda to'langan, "e'tibor kerak"ni hal qilish), `/settings`; `apps/siteconfig` (standart qiymatlar, Zoom havolasi vaqti, kechikish soati); Unfold: Sozlamalar. Dizayndan olinmadi: Click/Payme/qaytarish, taklif SMS/2FA |

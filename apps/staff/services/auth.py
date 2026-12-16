@@ -21,6 +21,7 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.accounts.models import Kind, User
+from apps.authentication.services.accounts import blocked_error
 from apps.common import limits
 from apps.common.exceptions import ApiError
 
@@ -200,6 +201,8 @@ def password_login(login, password, ip=None):
                        status_code=status.HTTP_429_TOO_MANY_REQUESTS, retry_after=wait)
     found = User.objects.filter(Q(phone=login) | Q(email__iexact=login), kind=Kind.STAFF).first() if login else None
     user = authenticate(phone=found.phone, password=password) if found else None
+    if user is None and (error := blocked_error(found, password)):
+        raise error
     if user is None or user.kind != Kind.STAFF:
         limits.hit(scopes)
         raise ApiError("invalid_credentials", "Login yoki parol noto'g'ri.")

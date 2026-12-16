@@ -3,10 +3,14 @@
 
 Hech qachon javob kalitlari (`is_correct`, `match_key`, `answer_text`, `expert_level`) chiqmaydi.
 """
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.courses.api.serializers import media_url
 from apps.courses.models import LessonType, VideoSource
+from apps.siteconfig.services import config as siteconfig
 
 from ..services.progress import COMPLETED, _material, required_seconds
 
@@ -134,9 +138,13 @@ def _live(lesson, snap):
     group_id = snap.enrollment.group_id
     session = lesson.live_sessions.filter(group_id=group_id).first() if group_id else None
     if session:
-        body["starts_at"] = serializers.DateTimeField().to_representation(session.starts_at)             if session.starts_at else None   # boshqa endpointlardagidek +05:00
-        # havola dars o'tkazilguncha (yozuv — keyin)
-        body["join_url"] = session.join_url or None if not session.is_held else None
+        # boshqa endpointlardagidek +05:00
+        body["starts_at"] = (serializers.DateTimeField().to_representation(session.starts_at)
+                             if session.starts_at else None)
+        # havola dars o'tkazilguncha (yozuv — keyin); Sozlamalarda vaqt berilsa — boshlanishidan N daqiqa oldin
+        before = siteconfig.get().live_link_before_min
+        early = before and (not session.starts_at or timezone.now() < session.starts_at - timedelta(minutes=before))
+        body["join_url"] = session.join_url or None if not (session.is_held or early) else None
         body["recording_url"] = session.recording_url or None
     return body
 

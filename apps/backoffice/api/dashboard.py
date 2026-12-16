@@ -19,13 +19,13 @@ from apps.learning.models import (
 )
 from apps.payments.models import Invoice, InvoiceStatus
 from apps.staff.models import AuditLog
+from apps.siteconfig.services import config as siteconfig
 from apps.staff.services import access
 
 from .common import IsAdminStaff, StaffView, page, person, ref, uuid_param
 from .live import session_body
 
 TAG = ["admin: bosh sahifa"]
-REVIEW_LATE = timedelta(hours=48)       # shundan uzoq tekshirilmagan topshiriq — "e'tibor talab qiladi"
 RECENT_EXAMS = 5
 
 
@@ -114,8 +114,9 @@ class DashboardView(StaffView):
         if can("tasks"):
             tasks = _scope(TaskSubmission.objects.filter(status=TaskStatus.SUBMITTED), user, "enrollment__group",
                            "tasks")
+            late = timedelta(hours=siteconfig.get().task_late_hours)    # Sozlamalar
             body["tasks"] = {"to_review": tasks.count(),
-                             "late": tasks.filter(submitted_at__lt=now - REVIEW_LATE).count()}
+                             "late": tasks.filter(submitted_at__lt=now - late).count()}
         if can("live"):
             sessions = _scope(LiveSession.objects.select_related("group", "lesson__module", "held_by"), user, "group",
                               "live")
