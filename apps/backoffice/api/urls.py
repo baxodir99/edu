@@ -3,7 +3,7 @@ from django.urls import path
 
 from . import (
     applications, auth, candidate_import, candidates, certificates, content, courses, dashboard, discussions, exams,
-    groups, live, payments, people, preferences, tasks,
+    groups, live, payments, people, preferences, reports, tasks,
 )
 
 urlpatterns = [
@@ -16,6 +16,8 @@ urlpatterns = [
 
     path("dashboard", dashboard.DashboardView.as_view()),
     path("audit", dashboard.AuditListView.as_view()),
+    path("reports", reports.ReportView.as_view()),
+    path("reports/export", reports.ReportExportView.as_view()),
 
     path("applications", applications.ApplicationListView.as_view()),
     path("applications/<str:pk>", applications.ApplicationDetailView.as_view()),

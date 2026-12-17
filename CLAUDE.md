@@ -79,7 +79,8 @@ Namuna mentorlar (`seed_demo`): `998900000011–13` / `mentor11–13@edu.test`, 
 | 9e. Talabalarni Excel'dan guruhga biriktirish (admin API, to'lovsiz) | ✅ 2026-12-16 — branch `phase-9e-import`, `main` ga 936a6b2; 282 test, qamrov 98%, jonli serverda tekshirildi |
 | 10a. Sertifikat: qaror (admin) + tavsiya, raqamlash, PDF + QR, talaba sahifasi, ochiq tekshirish, bekor qilish | ✅ 2026-12-16 — branch `phase-10a-certificates`, `main` ga 893e47b; 295 test, qamrov 98%, jonli serverda tekshirildi |
 | 10b. Yakuniy imtihon (test va/yoki namunalarni baholash, formula, urinishlar, tavsiyaga) | ✅ 2026-12-16 — branch `phase-10b-final-exam`, `main` ga 9eacce9; 309 test, qamrov 98%, jonli serverda tekshirildi |
-| 10c. Bildirishnomalar (sayt + SMS/email) va profil statistikasi | ✅ 2026-12-16 — branch `phase-10c-notifications`; 316 test, qamrov 98%, jonli serverda tekshirildi |
+| 10c. Bildirishnomalar (sayt + SMS/email) va profil statistikasi | ✅ 2026-12-16 — branch `phase-10c-notifications`, `main` ga bdda35c; 316 test, qamrov 98%, jonli serverda tekshirildi |
+| 10d. Admin hisobotlari (kurslar/guruhlar: qabul, o'tish foizi, qatnashuv, sertifikat, tushum + Excel) | ✅ 2026-12-17 — branch `phase-10d-reports`; 320 test, `reports.py` qamrovi 100% |
 | 11. Infra | ⏳ |
 
 ### Spetsifikatsiyadan farqlar (foydalanuvchi qarorlari, 2026-12-12…14)
@@ -120,6 +121,9 @@ Namuna mentorlar (`seed_demo`): `998900000011–13` / `mentor11–13@edu.test`, 
 - Avtomatik chiqarish yo'q: kurs oxirida admin "sertifikat beriladi/yo'q" belgilaydi.
 - OneID, Zoom API, S3, Celery — keyinroq. Diplom/mehnat — yo'q.
 - **Qilinmaydi (foydalanuvchi aniq aytguncha, 2026-12-15):** dizayndagi "Progressni tiklash" va "Kursni to'xtatish".
+  "Kursni to'xtatish" newD da — `CourseSuspendedPage`: 3 marta yiqilsa kurs to'xtaydi, "keyingi sessiyaga
+  o'tkazildingiz". Bizda o'rniga (2026-12-14 qarori) — sikl: materiallar qayta, yana shuncha urinish, guruh tugaguncha;
+  `suspended` ("O'tolmadi") faqat guruh tugab o'tolmaganda. Frontchi bu sahifani `suspended` holatiga matnini o'zgartirib ulaydi.
 
 Git: `origin` = github.com/baxodir99/edu (2026-12-12 da bo'sh edi), asosiy branch `main`.
 Baza: hozircha SQLite (foydalanuvchi qarori, 2026-12-12); PostgreSQL keyin ochiladi.
@@ -280,6 +284,11 @@ Commit/push — faqat foydalanuvchi aytganda.
   `notify.py` da. Cron serverda: `send_live_reminders` har 5 daqiqada (`flock`). Dev bazada buyruq demo guruhlarga ham
   eslatma yozadi (SMS mock — faqat log).
 
+- **Hisobotlar (10d)** — `backoffice/api/reports.py`, alohida model yo'q. Langar — guruh `starts_on` (kogorta), hamma
+  ko'rsatkich shu guruhlar bo'yicha bitta GROUP BY so'rov bilan (`_by_group`), kurs va jami Python'da yig'iladi.
+  Ruxsat — `CanReport` (`candidates.view` yoki `payments.view`), resurs emas; guruhlar `visible_groups()`. Yangi
+  ko'rsatkich: `COUNTERS` + `collect()` dagi manba + `figures()` + Excel `EXCEL_COLUMNS`.
+
 ## Tarix
 
 | Sana | Ish |
@@ -302,3 +311,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-16 | 9e `main` ga (936a6b2), push. 10-bosqich qarorlari: yakuniy imtihon moslashuvchan (test va/yoki namunalarni baholash), formula keyin → 10a sertifikat avval; admin belgilaydi + tizim tavsiya; PDF registration'dagidek, imzo o'rnida QR; QR manzili `.env` (yagona tekshirish sahifasi keyin); raqamlash registration mantig'i, edu'ga alohida oraliq (to'qnashmasin). 10a (`phase-10a-certificates`): `apps/certificates` (Certificate, raqamlash, PDF reportlab + qrcode, admin), `Enrollment.certificate_decision`, Sozlamalarda sertifikat maydonlari; admin API `/groups/{id}/certificates`, `/certificates` (+pdf, revoke); talaba `/certificates`, `/certificates/verify/{code}` (+pdf), enrollment'da `certificate`; seed_demo — tugagan oqim (1 berilgan, 1 berilmaydi, chat yopiq) |
 | 2026-12-16 | 10a `main` ga (893e47b), push; frontchiga LAN server (`backend-local`, 192.168.0.119:8000). 10b (`phase-10b-final-exam`) — foydalanuvchi qarorlari: yakuniy imtihon test va/yoki namunalarni baholash (ikkalasi bo'lsa ikkalasidan o'tish); namuna: aniq — 1, bir pog'ona — sozlanadigan (0.5), ko'p — 0; hamma darslar va bo'lim testlaridan keyin ochiladi; urinishlar tugasa "o'tolmadi", admin qo'shimcha urinish beradi. Qilindi: `Exam.course` + qism sozlamalari, `ExamSample`/`SampleMedia`, `SampleRating`, `courses/services/final.py`; talaba `/courses/{id}/final-exam` (+attempts/attempt/result), `/attempts/{id}/ratings/{sampleId}`, enrollment'da `finalExam`; admin `/courses/{id}/final-exam`, `/exams/{id}/samples`, `/exam-samples/{id}`, statistika, qo'shimcha urinish; sertifikat tavsiyasiga; Unfold: Imtihon namunalari; seed_demo — Speaking kursida yakuniy imtihon (12 savol, 5 namuna) |
 | 2026-12-16 | 10b `main` ga (9eacce9), push; `backend-local` migratsiya + server (8000 va 80 port — Mac'dagi frontchi uchun). 10c (`phase-10c-notifications`) — foydalanuvchi qarorlari: jonli dars eslatmasi (sayt + SMS), topshiriq tekshirildi (sayt + email), sertifikat berildi (sayt + SMS + email); sozlama sahifasi yo'q. Qilindi: `apps/notifications` (Notification, notify servisi, `send_live_reminders`), `LiveSession.reminded_at`, Sozlamalarda `live_reminder_min`, `.env` `NOTIFY_SMS/EMAIL`; `/me/notifications` (GET, PATCH), `/me/stats`; Unfold: Bildirishnomalar |
+| 2026-12-17 | 10c `main` ga (bdda35c), push; `backend-local` migratsiya + server. 10d (`phase-10d-reports`) — foydalanuvchi: "admin hisobotlari — qil". Qilindi: `GET /reports` va `/reports/export` (Excel: Kurslar + Guruhlar) — guruh kogortasi bo'yicha arizalar, o'qish holatlari, o'tish foizi, sertifikat, qatnashuv, bo'lim testi va yakuniy imtihon, tushum; ruxsat `candidates.view` yoki `payments.view`, mentor — o'z guruhlari. ngrok CORS sarlavhasi kerak emas (front ulandi). "Kursni to'xtatish" dizayndagi ma'nosi aniqlandi (yuqorida) |

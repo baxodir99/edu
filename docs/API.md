@@ -1300,6 +1300,45 @@ kirmagan bo'lsa ham kechagacha uzilmaydi).
 
 ---
 
+## 10d-bosqich: admin hisobotlari ✅ (2026-12-17)
+
+Kurslar va guruhlar kesimida: qabul → o'qish → natija → sertifikat → tushum. Hisob **guruh kogortasi** bo'yicha:
+`from`/`to` — guruh **boshlangan** sana oralig'i; shu guruhlarning arizalari, talabalari, imtihonlari, qatnashuvi,
+sertifikatlari va to'lovlari olinadi. Shuning uchun sonlar bir-biriga mos keladi. Guruhsiz (tekin) o'qishlar
+kirmaydi. Shaxsiy ma'lumot yo'q, faqat sonlar.
+
+Ruxsat: `candidates.view` **yoki** `payments.view` (standart "Moliyachi" roli ham ko'radi). To'lov ruxsati bo'lsa —
+hamma guruh; faqat mentorlik bo'lsa — o'z guruhlari; boshqalarga `403`. `applications`/`approved` —
+`applications.view`, `revenue` — `payments.view` bo'lmasa `null`.
+
+| So'rov | Izoh |
+|---|---|
+| `GET /reports?from=2026-01-01&to=2026-12-31&courseId=` | hammasi ixtiyoriy; sana xato yoki `from > to` → `400 VALIDATION_ERROR` |
+| `GET /reports/export` | xuddi shu filtrlar; Excel: "Kurslar" (oxirida "Jami") va "Guruhlar" varaqlari; amallar jurnaliga `report.export` |
+
+```json
+{
+  "period": {"from": "2026-01-01", "to": null},
+  "totals": {"groups": 3, "...": "pastdagi ko'rsatkichlar"},
+  "courses": [{"course": {"id", "title"}, "groups": 2, "...": "ko'rsatkichlar"}],
+  "groups": [{"group": {"id", "title"}, "course": {"id", "title"}, "startsOn", "endsOn",
+              "state": "upcoming | running | finished", "...": "ko'rsatkichlar"}]
+}
+```
+
+| Ko'rsatkich | Ma'nosi |
+|---|---|
+| `applications`, `approved` | shu guruhlarga arizalar; ulardan tasdiqlangani (keyin avtomatik yopilganlar ham) |
+| `enrolled`, `active`, `completed`, `failed` | o'qishga yozilganlar; o'qimoqda / tugatdi / o'tolmadi |
+| `passRate` | `completed / (completed + failed)` %, hali hech kim tugatmagan bo'lsa `null` |
+| `certificates` | amaldagi (bekor qilinmagan) sertifikatlar |
+| `attendanceRate` | jonli darslarda belgilanganlar ichida qatnashgani %, belgi yo'q bo'lsa `null` |
+| `moduleExamPassRate` | bo'lim testlari: topshirilgan urinishlar ichida o'tgani % |
+| `finalTaken`, `finalPassed` | yakuniy imtihonni topshirgan talabalar; ulardan o'tgani |
+| `revenue` | to'langan invoice'lar yig'indisi (so'm) |
+
+---
+
 ## Keyingi bosqichlar (reja)
 
 Yo'llar frontenddagi `entities/*/api/requests.ts` izohlaridan olingan. Bosqich
