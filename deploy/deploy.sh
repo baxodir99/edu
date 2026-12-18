@@ -9,5 +9,5 @@ venv/bin/pip install -q -r requirements/production.txt
 venv/bin/python manage.py migrate --noinput
 venv/bin/python manage.py collectstatic --noinput -v 0
 venv/bin/python manage.py check --deploy --fail-level ERROR
-sudo supervisorctl restart edu_back
+sudo systemctl restart edu
 echo "OK: $(git log --oneline -1)"

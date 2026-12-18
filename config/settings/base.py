@@ -79,7 +79,20 @@ TEMPLATES = [
     },
 ]
 
-DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
+# PostgreSQL: DB_NAME/DB_USER/DB_PASSWORD/DB_HOST/DB_PORT (sysadmin beradi; parolni kodlash shart emas)
+# yoki DATABASE_URL. Ikkalasi ham bo'lmasa — lokal SQLite.
+if env("DB_NAME", default=""):
+    DATABASES = {"default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": env("DB_NAME"),
+        "USER": env("DB_USER", default=""),
+        "PASSWORD": env("DB_PASSWORD", default=""),
+        "HOST": env("DB_HOST", default="127.0.0.1"),
+        "PORT": env("DB_PORT", default="5432"),
+        "CONN_MAX_AGE": 60,
+    }}
+else:
+    DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Urinishlar hisoblagichi (login, SMS, IIV) keshda turadi. Bir nechta worker
