@@ -197,6 +197,8 @@ BILLING_TIMEOUT = env.int("BILLING_TIMEOUT", default=15)
 INVOICE_VALID_DAYS = env.int("INVOICE_VALID_DAYS", default=30)
 # Invoice izohining boshi (billing'da edu to'lovlarini ajratish uchun; registration'dagi NOTE_TEXT o'rnida).
 # To'liq izoh: "<BILLING_NOTE_TEXT>: <kurs> (<guruh>)".
+# Faqat mock rejimda (lokal): `payUrl` o'rniga beriladigan manzil — frontend to'lov tugmasini sinashi uchun.
+BILLING_MOCK_PAY_URL = env("BILLING_MOCK_PAY_URL", default="https://edu.ilmiymarkaz.uz")
 BILLING_NOTE_TEXT = env("BILLING_NOTE_TEXT", default="") or "Malaka oshirish"
 
 # Ariza uchun yuklanadigan fayl (til sertifikati)

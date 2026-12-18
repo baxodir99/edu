@@ -1,4 +1,7 @@
+from django.conf import settings
 from rest_framework import serializers
+
+from apps.integrations.base import is_mock
 
 from ..models import Invoice, InvoiceStatus
 
@@ -43,7 +46,10 @@ class PaymentSerializer(serializers.ModelSerializer):
         return "Onlayn to'lov (billing)" if obj.status == InvoiceStatus.PAID else None
 
     def get_pay_url(self, obj) -> str | None:
-        return obj.pay_url or None if obj.status == InvoiceStatus.PENDING else None
+        if obj.status != InvoiceStatus.PENDING:
+            return None
+        # Mock (lokal) billing to'lov sahifasini bermaydi — frontend tugmasi uchun vaqtincha sayt manzili.
+        return obj.pay_url or (settings.BILLING_MOCK_PAY_URL if is_mock() else None) or None
 
     def get_note(self, obj) -> str:
         if obj.status == InvoiceStatus.PENDING:
