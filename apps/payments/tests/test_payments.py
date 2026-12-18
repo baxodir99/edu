@@ -160,9 +160,22 @@ class PaymentApiTests(Base):
         item = body[0]
         self.assertEqual((item["status"], item["amount"], item["number"], item["course"]),
                          ("due", 1_500_000, invoice.number, self.course.title))
-        self.assertIsNone(item["payUrl"])                 # mock — to'lov sahifasi yo'q
+        self.assertEqual(item["payUrl"], "https://edu.ilmiymarkaz.uz")   # mock — vaqtincha sayt manzili
         self.assertIn(invoice.number, item["note"])
         self.assertEqual(client.get(f"/api/v1/payments/{invoice.id}").json()["id"], str(invoice.id))
+
+    def test_pay_url_haqiqiy_billingdan(self):
+        _, invoice = self.approved()
+        invoice.pay_url = "https://pay.example.uz/i/1"
+        invoice.save()
+        client = client_for(invoice.user)
+        self.assertEqual(client.get("/api/v1/payments").json()[0]["payUrl"], "https://pay.example.uz/i/1")
+        invoice.pay_url = ""
+        invoice.save()
+        with override_settings(INTEGRATION_MODE="real"):                  # real billing bermasa — null
+            self.assertIsNone(client.get("/api/v1/payments").json()[0]["payUrl"])
+        invoices.mark_paid(invoice, "test")
+        self.assertIsNone(client.get("/api/v1/payments").json()[0]["payUrl"])   # to'langan — tugma yo'q
 
     def test_begona_invoice_korinmaydi(self):
         _, invoice = self.approved()

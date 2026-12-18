@@ -421,6 +421,8 @@ talaba guruhga yoziladi.
   `cancelled` (joy to'ldi / qabul yopildi / ariza rad etildi). Frontenddagi
   `PaymentStatus` ga `expired` va `cancelled` qo'shilishi kerak.
 - `payUrl` — faqat `due` da; billing bermasa `null` (invoice raqami bilan to'lanadi).
+  Lokal/mock serverda billing yo'q — vaqtincha `BILLING_MOCK_PAY_URL` (standart `https://edu.ilmiymarkaz.uz`),
+  tugmani sinash uchun; to'lovni `mock-pay` qiladi.
 - `number` `null` bo'lsa — billing'da hali ochilmagan (`note`: "Invoice tayyorlanmoqda").
 - `date` — to'langan kun, aks holda yaratilgan kun. `method` — to'langanda matn.
 - `note` — tayyor izoh.
