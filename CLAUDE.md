@@ -51,7 +51,7 @@ venv/Scripts/python.exe manage.py seed_demo --reset   # namuna kontent (DEBUG=Tr
 venv/Scripts/python.exe manage.py runserver
 ```
 
-Server: [docs/DEPLOY.md](docs/DEPLOY.md) — gunicorn (`deploy/gunicorn.conf.py`, :8095) + systemd (`deploy/edu.service`) + nginx + cron; domen `edu.ilmiymarkaz.uz`,
+Server: [docs/DEPLOY.md](docs/DEPLOY.md) — gunicorn (`deploy/gunicorn.conf.py`, :8096) + systemd (`deploy/edu.service`) + nginx + cron; domen `edu.ilmiymarkaz.uz`,
 serverda `/home/user/Projects/edu`;
 yangilash `bash deploy/deploy.sh`. Oldindan `check --deploy` (integrations W003–W007).
 
@@ -325,3 +325,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-17 | 10d `main` ga (eba4ab4), push; LAN serverlar qayta. 10e (`phase-10e-mentors`) — foydalanuvchi: landing uchun mentorlar API. Qilindi: `Mentor.show_on_landing` + `order` (migratsiya 0007), ochiq `GET /api/v1/mentors` (`id, name, role, bio, photo`), admin `POST /mentors`, `GET/PATCH/DELETE /mentors/{id}` (rasm `photoMediaId`, akkaunt `userId`, kursi bo'lsa 409); Unfold'da ro'yxatdan belgilash; seed_demo mentorlari bosh sahifada |
 | 2026-12-18 | 10e `main` ga, push; Swagger'da mentorlar alohida `mentors` tegida (c553b1d). Frontchi LAN serveriga superuser. 11 (`phase-11-infra`): `requirements/production.txt` (gunicorn, whitenoise, redis), production sozlamalari (WhiteNoise, `SERVE_MEDIA`, SSL/HSTS .env dan), `deploy/` (gunicorn, supervisor, nginx, crontab, deploy.sh), `check --deploy` tekshiruvlari W003–W007, `docs/DEPLOY.md` |
 | 2026-12-18 | `phase-11-infra` `main` ga (df9b9f4), push; serverda paketlar o'rnatildi. `phase-11-systemd` — foydalanuvchi: supervisor emas systemd; PostgreSQL'ni sysadmin ochadi → `.env` da `DB_NAME/DB_USER/DB_PASSWORD/DB_HOST/DB_PORT` (yoki `DATABASE_URL`); domen `edu.ilmiymarkaz.uz`. `deploy/edu.service`, yo'llar to'ldirildi, `supervisor.conf` o'chirildi |
+| 2026-12-18 | Server (192.168.200.100, Debian): 8095 boshqa loyihada band → gunicorn **8096**; 443 yo'q, domen 195.158.9.234 (tashqi proksi, sysadmin) → certbot yo'q, proksi → nginx :80 (Host saqlanadi), nginx `X-Forwarded-Proto` ni proksidan o'tkazadi (`map`) |

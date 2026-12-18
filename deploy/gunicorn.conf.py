@@ -1,11 +1,11 @@
 """gunicorn sozlamasi: `venv/bin/gunicorn -c deploy/gunicorn.conf.py config.wsgi`.
 
-Port va worker soni muhit o'zgaruvchisidan (systemd `Environment=`, deploy/edu.service), standart — 127.0.0.1:8095, 3 worker.
+Port va worker soni muhit o'zgaruvchisidan (systemd `Environment=`, deploy/edu.service), standart — 127.0.0.1:8096, 3 worker.
 """
 import multiprocessing
 import os
 
-bind = os.environ.get("GUNICORN_BIND", "127.0.0.1:8095")
+bind = os.environ.get("GUNICORN_BIND", "127.0.0.1:8096")
 workers = int(os.environ.get("GUNICORN_WORKERS", min(multiprocessing.cpu_count() * 2 + 1, 5)))
 timeout = 120               # Excel eksport, PDF sertifikatlar, katta fayl yuklash
 graceful_timeout = 30
