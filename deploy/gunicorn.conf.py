@@ -1,6 +1,6 @@
 """gunicorn sozlamasi: `venv/bin/gunicorn -c deploy/gunicorn.conf.py config.wsgi`.
 
-Port va worker soni muhit o'zgaruvchisidan (supervisor `environment=`), standart — 127.0.0.1:8095, 3 worker.
+Port va worker soni muhit o'zgaruvchisidan (systemd `Environment=`, deploy/edu.service), standart — 127.0.0.1:8095, 3 worker.
 """
 import multiprocessing
 import os

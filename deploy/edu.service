@@ -1,0 +1,23 @@
+# /etc/systemd/system/edu.service
+# systemctl daemon-reload && systemctl enable --now edu && systemctl status edu
+# Loglar: journalctl -u edu -f   (Django: logs/app.log)
+[Unit]
+Description=edu backend (gunicorn)
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=user
+Group=user
+WorkingDirectory=/home/user/Projects/edu
+Environment=DJANGO_SETTINGS_MODULE=config.settings.production
+# Port 3-qadamda tekshiriladi (ss -tlnp); nginx shu manzilga uzatadi.
+Environment=GUNICORN_BIND=127.0.0.1:8095
+ExecStart=/home/user/Projects/edu/venv/bin/gunicorn -c deploy/gunicorn.conf.py config.wsgi
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
