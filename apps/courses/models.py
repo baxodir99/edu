@@ -70,11 +70,14 @@ class Mentor(BaseModel):
         blank=True,
         validators=[FileExtensionValidator(IMAGE_EXTENSIONS)],
     )
+    show_on_landing = models.BooleanField(
+        "bosh sahifada", default=False, help_text="Saytdagi \"Professional mentorlar\" blokida ko'rinadi.")
+    order = models.PositiveIntegerField("tartib", default=0, help_text="Bosh sahifada kichigi oldinda.")
 
     class Meta:
         verbose_name = "mentor"
         verbose_name_plural = "mentorlar"
-        ordering = ("name",)
+        ordering = ("order", "name")
 
     def __str__(self):
         return self.name

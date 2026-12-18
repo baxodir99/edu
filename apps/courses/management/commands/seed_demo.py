@@ -202,7 +202,7 @@ class Command(BaseCommand):
                 Mentor.objects.all().delete()
             elif Course.objects.exists():
                 raise CommandError("Bazada kurs bor. Qaytadan to'ldirish uchun: --reset.")
-            mentors = [self.make_mentor(data) for data in demo.MENTORS]
+            mentors = [self.make_mentor(data, order) for order, data in enumerate(demo.MENTORS, 1)]
             courses = []
             courses.append(self.make_course(
                 title="Gapirish (speaking) ko'nikmasini baholash",
@@ -237,7 +237,7 @@ class Command(BaseCommand):
             f"Talabalar: {candidates[0].phone}-{candidates[-1].phone} / {admissions_demo.CANDIDATE_PASSWORD}"
         ))
 
-    def make_mentor(self, data):
+    def make_mentor(self, data, order=0):
         user, _ = User.objects.get_or_create(
             phone=data["phone"], defaults={"full_name": data["name"], "kind": Kind.STAFF}
         )
@@ -246,7 +246,8 @@ class Command(BaseCommand):
         user.role = None                 # mentorlik — guruhga biriktirish (admissions demo), rol emas
         user.set_password(MENTOR_PASSWORD)
         user.save()
-        mentor = Mentor.objects.create(user=user, name=data["name"], position=data["position"], bio=data["bio"])
+        mentor = Mentor.objects.create(user=user, name=data["name"], position=data["position"], bio=data["bio"],
+                                       show_on_landing=True, order=order)    # bosh sahifada
         mentor.photo.save(f"mentor-{data['phone']}.png", make_avatar(data["name"], data["colors"]))
         return mentor
 
