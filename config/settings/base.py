@@ -195,6 +195,9 @@ BILLING_CHECK_TOKEN = env("BILLING_CHECK_TOKEN", default="")
 BILLING_WEBHOOK_TOKEN = env("BILLING_WEBHOOK_TOKEN", default="")   # billing callback'idagi Bearer
 BILLING_TIMEOUT = env.int("BILLING_TIMEOUT", default=15)
 INVOICE_VALID_DAYS = env.int("INVOICE_VALID_DAYS", default=30)
+# Invoice izohining boshi (billing'da edu to'lovlarini ajratish uchun; registration'dagi NOTE_TEXT o'rnida).
+# To'liq izoh: "<BILLING_NOTE_TEXT>: <kurs> (<guruh>)".
+BILLING_NOTE_TEXT = env("BILLING_NOTE_TEXT", default="") or "Malaka oshirish"
 
 # Ariza uchun yuklanadigan fayl (til sertifikati)
 UPLOAD_MAX_MB = env.int("UPLOAD_MAX_MB", default=5)
