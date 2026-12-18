@@ -57,6 +57,6 @@ class MentorListView(PublicMixin, ListAPIView):
     def get_queryset(self):
         return Mentor.objects.filter(show_on_landing=True).order_by("order", "name")
 
-    @extend_schema(tags=["courses"], summary="Bosh sahifadagi mentorlar (admin belgilagan, tartib bo'yicha)")
+    @extend_schema(tags=["mentors"], summary="Bosh sahifadagi mentorlar (admin belgilagan, tartib bo'yicha)")
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
