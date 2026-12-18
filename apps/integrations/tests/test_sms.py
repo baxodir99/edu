@@ -86,3 +86,28 @@ class ChecksTests(SimpleTestCase):
                        VERIFICATION_TEST_CODE="000000")
     def test_lokalda_jim(self):
         self.assertEqual(self.ids(), set())
+
+
+class DeployChecksTests(SimpleTestCase):
+    def ids(self):
+        return {m.id for m in run_checks(tags=["integrations"], include_deployment_checks=True)}
+
+    @override_settings(TESTING=False, DEBUG=False, INTEGRATION_MODE="real", BACKEND_URL="", SITE_URL="",
+                       CORS_ALLOWED_ORIGINS=[], CACHES={"default": {
+                           "BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+                       DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}})
+    def test_hammasi_ogohlantiradi(self):
+        self.assertTrue({"integrations.W003", "integrations.W004", "integrations.W005", "integrations.W006",
+                         "integrations.W007"} <= self.ids())
+
+    @override_settings(TESTING=False, DEBUG=False, INTEGRATION_MODE="real", BACKEND_URL="https://api.example.uz",
+                       SITE_URL="https://example.uz", CORS_ALLOWED_ORIGINS=["https://example.uz"],
+                       CACHES={"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache",
+                                           "LOCATION": "redis://127.0.0.1:6379/1"}},
+                       DATABASES={"default": {"ENGINE": "django.db.backends.postgresql", "NAME": "edu"}})
+    def test_sozlangan(self):
+        self.assertFalse({"integrations.W003", "integrations.W004", "integrations.W005", "integrations.W006",
+                          "integrations.W007"} & self.ids())
+
+    def test_oddiy_checkda_yoq(self):
+        self.assertFalse({m.id for m in run_checks(tags=["integrations"])} & {"integrations.W003"})

@@ -1,0 +1,9 @@
+# crontab -e  (<USER> uchun)  —  <APP_DIR> ni almashtiring. flock: oldingisi tugamagan bo'lsa ikkinchisi boshlanmaydi.
+SHELL=/bin/bash
+DJANGO_SETTINGS_MODULE=config.settings.production
+# To'lovlar: invoice ochish, billing'dan tekshirish, muddat, guruh yopish
+*/10 * * * * cd <APP_DIR> && flock -n /tmp/edu_payments.lock venv/bin/python manage.py process_payments >> logs/cron.log 2>&1
+# Jonli dars eslatmasi (sayt + SMS)
+*/5 * * * *  cd <APP_DIR> && flock -n /tmp/edu_live.lock venv/bin/python manage.py send_live_reminders >> logs/cron.log 2>&1
+# Biriktirilmagan yuklangan fayllarni tozalash
+30 3 * * *   cd <APP_DIR> && flock -n /tmp/edu_uploads.lock venv/bin/python manage.py cleanup_uploads >> logs/cron.log 2>&1
