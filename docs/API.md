@@ -259,6 +259,19 @@ Filtrlar (ixtiyoriy): `?category=Gapirish`, `?access=group|open`.
 - `rating` / `reviewCount` — frontenddagi `averageRating()` o'rniga tayyor qiymat.
   `lessonCount` — `lessonCount()` o'rniga.
 
+### Bosh sahifa mentorlari — `GET /mentors` (ochiq, 10e)
+
+Landingdagi "Professional mentorlar" bloki uchun. Faqat admin "bosh sahifada" belgilaganlar, `order` bo'yicha
+(keyin ism). Massiv (sahifalashsiz):
+
+```json
+[{ "id": "uuid", "name": "Familiya Ism Otasining ismi", "role": "Lavozimi va ish joyi",
+   "bio": "…", "photo": "https://…/media/mentors/…" }]
+```
+
+- `role` — `newD` `pages/landing/model/content.ts` dagi `Mentor.role` (lavozim); `photo` yuklanmagan bo'lsa `null`.
+- Admin boshqaradi: admin panel `/api/admin/v1/mentors` (`showOnLanding`, `order`) yoki Django admin "Mentorlar".
+
 ### Kurs sahifasi — `GET /courses/{courseId}`
 
 Katalog kartasidagi hamma maydonlar, qo'shimcha:
@@ -920,7 +933,9 @@ Xato → `400 VALIDATION_ERROR`, `details.fields.file` (yoki `kind`).
 | `DELETE /courses/{id}` | guruh/talaba bo'lmasa |
 | `POST /courses/{id}/publish` | nashr; `error` darajali muammo bo'lsa `422 NOT_READY`, `details.issues` |
 | `DELETE /courses/{id}/publish` | nashrdan olish (saytda ko'rinmaydi) |
-| `GET /mentors` | `{items: [{id, name, position, photo, userId, courses}]}` |
+| `GET /mentors` | `{items: [{id, name, position, bio, photo, userId, showOnLanding, order, courses}]}` — tartib: `order`, ism |
+| `POST /mentors` | `{name, position?, bio?, photoMediaId?, showOnLanding?, order?, userId?}` → `201` (10e) |
+| `GET/PATCH/DELETE /mentors/{id}` | PATCH — faqat yuborilgan maydonlar; `photoMediaId: null` — rasmni olib tashlash; `userId` — xodim akkaunti (bitta xodim — bitta mentor); kursi bor mentor o'chirilmaydi → `409 CONTENT_IN_USE` (`details.usage.courses`) |
 
 Ro'yxat elementi: `{id, title, category, access, level, mentor {id, name, position, photo, userId}, hours, price,
 published, cover, modules, lessons, candidates, groups, averageProgress, order, updatedAt}`.

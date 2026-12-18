@@ -55,7 +55,9 @@ def change_link(obj, label=None):
 
 @admin.register(Mentor)
 class MentorAdmin(ModelAdmin):
-    list_display = ("name", "position", "user")
+    list_display = ("name", "position", "user", "show_on_landing", "order")
+    list_editable = ("show_on_landing", "order")
+    list_filter = ("show_on_landing",)
     search_fields = ("name", "position", "user__phone")
     autocomplete_fields = ("user",)
 

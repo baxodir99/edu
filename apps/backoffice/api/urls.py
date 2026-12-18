@@ -75,6 +75,7 @@ urlpatterns = [
     path("courses/<str:pk>/modules", content.ModuleListView.as_view()),
     path("courses/<str:pk>/modules/order", content.ModuleOrderView.as_view()),
     path("mentors", courses.MentorListView.as_view()),
+    path("mentors/<str:pk>", courses.MentorDetailView.as_view()),
     path("modules/<str:pk>", content.ModuleDetailView.as_view()),
     path("modules/<str:pk>/lessons", content.LessonListView.as_view()),
     path("modules/<str:pk>/lessons/order", content.LessonOrderView.as_view()),

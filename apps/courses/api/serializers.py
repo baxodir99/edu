@@ -24,6 +24,13 @@ class MentorSerializer(serializers.ModelSerializer):
         return media_url(self.context.get("request"), obj.photo)
 
 
+class LandingMentorSerializer(MentorSerializer):
+    """Bosh sahifadagi "Professional mentorlar" bloki (`newD` `pages/landing` `Mentor`: name, role, photo)."""
+
+    class Meta(MentorSerializer.Meta):
+        fields = ("id", "name", "role", "bio", "photo")
+
+
 class CourseListSerializer(serializers.ModelSerializer):
     mentor = MentorSerializer()
     cover = serializers.SerializerMethodField()

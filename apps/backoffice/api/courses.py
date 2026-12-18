@@ -1,4 +1,4 @@
-"""Kurslar (`courses`): ro'yxat (tablar), yaratish, ma'lumotlari, tuzilma, nashr; mentorlar ro'yxati.
+"""Kurslar (`courses`): ro'yxat (tablar), yaratish, ma'lumotlari, tuzilma, nashr; mentorlar (+ bosh sahifa).
 
 Tuzilmani (bo'lim, dars, material, test) o'zgartirish — `content` bo'limi (`content.py`, `exams.py`).
 Kurs → bo'lim → dars (kontent kutubxonasi va versiyalar yo'q — foydalanuvchi qarori).
@@ -8,11 +8,15 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
 
+from apps.accounts.models import Kind, User
+from apps.common.exceptions import ApiError
 from apps.courses.api.serializers import media_url
 from apps.courses.models import Course, CourseAccess, Mentor, RequirementKind, lines
 from apps.courses.services import editor
 from apps.learning.models import Enrollment
 from apps.staff.services import audit
+from apps.uploads.models import MediaKind
+from apps.uploads.services import files
 
 from .common import StaffView, get_or_404, page, sort, validated
 from .dashboard import course_progress
@@ -190,10 +194,82 @@ class CoursePublishView(StaffView):
         return Response(course_detail(request, course))
 
 
+def mentor_detail(request, mentor, courses=None):
+    return {**mentor_body(request, mentor), "bio": mentor.bio, "show_on_landing": mentor.show_on_landing,
+            "order": mentor.order, "courses": mentor.courses.count() if courses is None else courses}
+
+
+class MentorInput(serializers.Serializer):
+    name = serializers.CharField(max_length=255)
+    position = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    bio = serializers.CharField(required=False, allow_blank=True)
+    photo_media_id = serializers.UUIDField(required=False, allow_null=True)
+    show_on_landing = serializers.BooleanField(required=False)
+    order = serializers.IntegerField(min_value=0, required=False)
+    user_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+def _bad(field, message):
+    return ApiError("validation_error", message, status_code=status.HTTP_400_BAD_REQUEST, fields={field: [message]})
+
+
+def save_mentor(mentor, data):
+    for field in ("name", "position", "bio", "show_on_landing", "order"):
+        if field in data:
+            setattr(mentor, field, data[field])
+    if data.get("photo_media_id"):
+        files.attach(files.resolve(data["photo_media_id"], [MediaKind.IMAGE], "photoMediaId"), mentor, "photo")
+    elif "photo_media_id" in data:
+        mentor.photo = ""
+    if "user_id" in data:
+        user = None
+        if data["user_id"]:
+            user = User.objects.filter(pk=data["user_id"], kind=Kind.STAFF).first()
+            if user is None:
+                raise _bad("userId", "Xodim topilmadi.")
+            if Mentor.objects.filter(user=user).exclude(pk=mentor.pk).exists():
+                raise _bad("userId", "Bu xodim boshqa mentorga biriktirilgan.")
+        mentor.user = user
+    mentor.save()
+    return mentor
+
+
 class MentorListView(StaffView):
     resource = "courses"
 
-    @extend_schema(tags=TAG, summary="Mentorlar (kurs muallifi tanlash uchun)", operation_id="admin_mentors_list")
+    @extend_schema(tags=TAG, summary="Mentorlar (kurs muallifi tanlash va bosh sahifa uchun; tartib bo'yicha)",
+                   operation_id="admin_mentors_list")
     def get(self, request):
-        qs = Mentor.objects.annotate(n_courses=Count("courses")).order_by("name")
-        return Response({"items": [{**mentor_body(request, m), "courses": m.n_courses} for m in qs]})
+        qs = Mentor.objects.annotate(n_courses=Count("courses")).order_by("order", "name")
+        return Response({"items": [mentor_detail(request, m, m.n_courses) for m in qs]})
+
+    @extend_schema(request=MentorInput, tags=TAG, summary="Mentor qo'shish")
+    def post(self, request):
+        mentor = save_mentor(Mentor(), validated(MentorInput, request.data))
+        audit.record(request, "mentor.create", f"Mentor qo'shdi: {mentor.name}", mentor)
+        return Response(mentor_detail(request, mentor, 0), status=status.HTTP_201_CREATED)
+
+
+class MentorDetailView(StaffView):
+    resource = "courses"
+
+    @extend_schema(tags=TAG, summary="Mentor")
+    def get(self, request, pk):
+        return Response(mentor_detail(request, get_or_404(Mentor.objects.all(), pk, "Mentor topilmadi.")))
+
+    @extend_schema(request=MentorInput, tags=TAG, summary="Mentorni tahrirlash (faqat yuborilgan maydonlar)")
+    def patch(self, request, pk):
+        mentor = get_or_404(Mentor.objects.all(), pk, "Mentor topilmadi.")
+        save_mentor(mentor, validated(MentorInput, request.data, partial=True))
+        audit.record(request, "mentor.update", f"Mentorni tahrirladi: {mentor.name}", mentor)
+        return Response(mentor_detail(request, mentor))
+
+    @extend_schema(request=None, tags=TAG, summary="Mentorni o'chirish (kursi bo'lsa — 409)")
+    def delete(self, request, pk):
+        mentor = get_or_404(Mentor.objects.all(), pk, "Mentor topilmadi.")
+        if (count := mentor.courses.count()):
+            raise ApiError("content_in_use", f"Mentor {count} ta kursga muallif — avval kurslarda almashtiring.",
+                           status_code=status.HTTP_409_CONFLICT, usage={"courses": count})
+        audit.record(request, "mentor.delete", f"Mentorni o'chirdi: {mentor.name}", mentor)
+        mentor.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
