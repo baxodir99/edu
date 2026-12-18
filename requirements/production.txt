@@ -1,0 +1,4 @@
+-r base.txt
+gunicorn>=23
+whitenoise>=6.7
+redis>=5

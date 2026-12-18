@@ -6,6 +6,7 @@ malaka oshirish kurslari: ro'yxatdan o'tish (IIV), guruhlar, ariza, to'lov
 
 - Reja va qarorlar: [REJA.md](REJA.md)
 - Frontend bilan API shartnomasi: [docs/API.md](docs/API.md)
+- Serverga qo'yish: [docs/DEPLOY.md](docs/DEPLOY.md)
 - Jonli tavsif: Swagger — `/api/docs/`
 - Frontend: `edu/front`, branch `newD`
 
