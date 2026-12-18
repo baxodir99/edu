@@ -61,7 +61,8 @@ cd /home/user/Projects/edu && sudo -u user bash deploy/deploy.sh     # pull → 
 | `CACHE_URL` | `redis://127.0.0.1:6379/1` (redis bo'lmasa `filecache:///home/user/Projects/edu/cache`) |
 | `INTEGRATION_MODE` | `real` |
 | `VERIFICATION_TEST_CODE` | BO'SH |
-| `IIV_*`, `SMS_*`, `BILLING_*` | registration serveridagi `.env` bilan bir xil (BILLING ↔ INVOICE_*/SERVICE_ID) |
+| `IIV_*`, `SMS_*`, `BILLING_*` | registration serveridagi `.env` bilan bir xil: `INVOICE_URL/LOGIN/PASSWORD` → `BILLING_URL/LOGIN/PASSWORD`, `SERVICE_ID` → `BILLING_SERVICE_ID`, `INVOICE_CHECK_TOKEN` → `BILLING_CHECK_TOKEN`, `SERVICE_AUTH_TOKEN` → `BILLING_WEBHOOK_TOKEN`. Bir xil `SERVICE_ID` bo'lsa billing callback'i registration'ga ketadi — edu to'lovni 10 daqiqalik tekshiruvdan biladi; alohida SERVICE_ID ma'qul |
+| `BILLING_NOTE_TEXT` | invoice izohining boshi (registration'dagi `NOTE_TEXT`), billing'da edu to'lovlarini ajratish uchun; izoh `"<matn>: <kurs> (<guruh>)"`, bo'sh — "Malaka oshirish" |
 | `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL` | Brevo kaliti, yuboruvchi manzil |
 | `SITE_URL` | talaba sayti, `https://...` |
 | `BACKEND_URL` | `https://edu.ilmiymarkaz.uz` — sertifikat QR shunga olib boradi (keyin o'zgarsa PDF'larni qayta yaratish) |

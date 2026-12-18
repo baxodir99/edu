@@ -57,7 +57,7 @@ def open_in_billing(invoice):
             passport_series=citizen.passport_series if citizen else "",
             passport_number=citizen.passport_number if citizen else "",
             pinfl=citizen.pinfl if citizen else "", phone=user.phone, amount=invoice.amount,
-            note=f"Malaka oshirish: {group.course.title} ({group.title})",
+            note=f"{settings.BILLING_NOTE_TEXT}: {group.course.title} ({group.title})",
         )
     except IntegrationError as exc:
         invoice.last_error = str(exc)[:255]

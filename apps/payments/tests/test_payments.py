@@ -61,6 +61,13 @@ class InvoiceLifecycleTests(Base):
         self.assertTrue(invoice.number)
         self.assertEqual(invoice.last_error, "")
 
+    @override_settings(BILLING_NOTE_TEXT="Edu kurs to'lovi")
+    def test_izoh_env_dan(self):
+        with mock.patch.object(billing, "create_invoice", wraps=billing.create_invoice) as create:
+            self.approved()
+        self.assertEqual(create.call_args.kwargs["note"],
+                         f"Edu kurs to'lovi: {self.group.course.title} ({self.group.title})")
+
     def test_tekin_guruh_darhol_tolangan(self):
         _, invoice = self.approved(make_group(make_course(title="Bepul", price=0), title="Bepul"))
         self.assertEqual(invoice.status, "paid")
