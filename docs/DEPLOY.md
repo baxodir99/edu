@@ -1,7 +1,7 @@
 # Serverga qo'yish (11. Infra)
 
 Debian, Python 3.11, gunicorn (systemd), nginx, cron, PostgreSQL, Redis. Fayllar — [deploy/](../deploy/).
-Server: papka `/home/user/Projects/edu`, foydalanuvchi `user`, domen **`edu.ilmiymarkaz.uz`**, gunicorn `127.0.0.1:8095`.
+Server: papka `/home/user/Projects/edu`, foydalanuvchi `user`, domen **`edu.ilmiymarkaz.uz`**, gunicorn `127.0.0.1:8096`.
 
 ## Birinchi marta
 
@@ -23,16 +23,17 @@ sudo -u user bash -c 'export DJANGO_SETTINGS_MODULE=config.settings.production
   venv/bin/python manage.py collectstatic --noinput'
 sudo -u user DJANGO_SETTINGS_MODULE=config.settings.production venv/bin/python manage.py createsuperuser
 
-# 5. gunicorn (systemd). Avval port bo'shligini tekshiring: ss -tlnp | grep 8095 (bo'sh bo'lishi kerak)
+# 5. gunicorn (systemd), port 8096 (8095 — boshqa loyihada band)
 cp deploy/edu.service /etc/systemd/system/edu.service
 systemctl daemon-reload && systemctl enable --now edu && systemctl status edu --no-pager
-curl -sI http://127.0.0.1:8095/api/docs/ | head -1   # HTTP/1.1 200 OK
+curl -sI http://127.0.0.1:8096/api/docs/ | head -1   # HTTP/1.1 200 OK
 
-# 6. nginx + HTTPS
+# 6. nginx (HTTPS — tashqi proksida, sysadmin: edu.ilmiymarkaz.uz → http://192.168.200.100:80,
+#    Host saqlansin, X-Forwarded-Proto: https, client_max_body_size 600M)
 cp deploy/nginx.conf /etc/nginx/sites-available/edu
 ln -s /etc/nginx/sites-available/edu /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
-certbot --nginx -d edu.ilmiymarkaz.uz
+curl -sI -H 'Host: edu.ilmiymarkaz.uz' http://127.0.0.1/api/docs/ | head -1   # HTTP/1.1 200 OK
 
 # 7. Cron (user nomidan) — deploy/crontab dagi qatorlar
 crontab -u user deploy/crontab      # DIQQAT: user'ning eski crontab'i bo'lsa o'rniga yoziladi — unda `crontab -u user -e`
@@ -64,8 +65,8 @@ cd /home/user/Projects/edu && sudo -u user bash deploy/deploy.sh     # pull → 
 | `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL` | Brevo kaliti, yuboruvchi manzil |
 | `SITE_URL` | talaba sayti, `https://...` |
 | `BACKEND_URL` | `https://edu.ilmiymarkaz.uz` — sertifikat QR shunga olib boradi (keyin o'zgarsa PDF'larni qayta yaratish) |
-| `SERVE_MEDIA` | `False` (nginx beradi). Proksi to'g'ri gunicorn'ga uzatsa — `True` va edu.service'da `GUNICORN_BIND=0.0.0.0:8095` |
-| `SECURE_SSL_REDIRECT` | `False` — HTTP→HTTPS ni nginx/certbot qiladi |
+| `SERVE_MEDIA` | `False` (nginx beradi). Proksi to'g'ri gunicorn'ga uzatsa — `True` va edu.service'da `GUNICORN_BIND=0.0.0.0:8096` |
+| `SECURE_SSL_REDIRECT` | `False` — HTTP→HTTPS ni tashqi proksi qiladi |
 | `SECURE_HSTS_SECONDS` | `0`; HTTPS ishlashi tekshirilgach `31536000` |
 
 Billing webhook manzili (billing tomoniga beriladi): `https://edu.ilmiymarkaz.uz/api/v1/payments/billing/webhook`.

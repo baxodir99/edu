@@ -11,7 +11,7 @@ Group=user
 WorkingDirectory=/home/user/Projects/edu
 Environment=DJANGO_SETTINGS_MODULE=config.settings.production
 # Port 3-qadamda tekshiriladi (ss -tlnp); nginx shu manzilga uzatadi.
-Environment=GUNICORN_BIND=127.0.0.1:8095
+Environment=GUNICORN_BIND=127.0.0.1:8096
 ExecStart=/home/user/Projects/edu/venv/bin/gunicorn -c deploy/gunicorn.conf.py config.wsgi
 ExecReload=/bin/kill -s HUP $MAINPID
 Restart=always
