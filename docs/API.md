@@ -691,18 +691,26 @@ faqat o'z guruhida bosa oladi. Arizalar guruh bo'yicha cheklanmaydi.
 
 ### Kirish
 
-Asosiy yo'l — email kod; parol bilan kirish ham bor. Sessiya: access **15 daqiqa**, refresh **6 soat**
+**Ikki bosqich (2026-12-21):** email (yoki telefon) + parol → emailga 6 xonali kod → kodni tasdiqlash → tokenlar.
+Parolsiz (faqat email kod) kirish yo'q — `POST /auth/email/send` olib tashlandi. Kod 5 daqiqa amal qiladi, 3 marta
+noto'g'ri kiritilsa yaroqsiz; qayta yuborish — `/auth/login` ni `retryAfter` (60 s) dan keyin qayta chaqirish.
+Lokal serverda xat ketmaydi (konsolga), kod doim `000000` (`VERIFICATION_TEST_CODE`). Serverda kod o'chirilgan
+bo'lsa (`ADMIN_LOGIN_EMAIL_CODE=False`) `/auth/login` darhol tokenlarni beradi — frontend `codeRequired` ga qarasin.
+Sessiya: access **15 daqiqa**, refresh **6 soat**
 (refresh sessiyani uzaytirmaydi — 6 soatdan keyin qayta kirish). Admin tokeni talaba API'sida,
 talaba tokeni admin API'da ishlamaydi.
 
 | So'rov | Body | Javob |
 |---|---|---|
-| `POST /auth/email/send` | `{email}` | `{sessionId, expiresIn: 300, retryAfter: 60}` — email xodimlarda bo'lmasa ham bir xil (xat ketmaydi) |
-| `POST /auth/email/verify` | `{sessionId, email, code}` | `{user, access, refresh}` |
-| `POST /auth/login` | `{login, password}` — login: telefon yoki email | `{user, access, refresh}` |
+| `POST /auth/login` | `{login, password}` — login: email yoki telefon | `{codeRequired: true, sessionId, email: "xo***@edu.test", expiresIn: 300, retryAfter: 60}`; kod o'chirilgan bo'lsa `{codeRequired: false, user, access, refresh}` |
+| `POST /auth/email/verify` | `{sessionId, code}` | `{codeRequired: false, user, access, refresh}` |
 | `POST /auth/refresh` | `{refresh}` | `{access, refresh}` (eski refresh yaroqsiz bo'ladi) |
 | `POST /auth/logout` | `{refresh}` | `204` |
 | `GET /me` | — | `user` |
+
+Xatolar: `400 INVALID_CREDENTIALS` (login/parol), `403 ACCOUNT_BLOCKED`, `403 EMAIL_NOT_SET` (xodimda email yo'q —
+Super admin kiritadi), `429 TOO_MANY_ATTEMPTS` (`retryAfter`), `503 SERVICE_UNAVAILABLE` (xat ketmadi),
+`400 INVALID_CODE` (`attemptsLeft`).
 
 `user`:
 ```json
@@ -1028,7 +1036,7 @@ yana shuncha urinish (7b qarori).
 ## 9d-bosqich: admin — foydalanuvchilar, xodimlar va rollar, to'lovlar, sozlamalar ✅ (2026-12-15)
 
 Ruxsat: `staff` — foydalanuvchilar, xodimlar, rollar; `payments` — to'lovlar; `settings` — sozlamalar.
-Xodimni admin o'zi qo'shadi (taklif SMS/2FA yo'q); xodim email kod yoki parol bilan kiradi.
+Xodimni admin o'zi qo'shadi (taklif SMS yo'q); xodim parol + email kod bilan kiradi.
 
 ### Foydalanuvchilar (`staff`) — talabalar va xodimlar bir ro'yxatda
 
@@ -1055,7 +1063,7 @@ Super adminni faqat super admin bloklaydi/o'zgartiradi (`403`).
 
 | So'rov | Izoh |
 |---|---|
-| `POST /staff` `{fullName, phone, email?, roleId?, password?}` | `201` + profil; email yoki parol majburiy (parolsiz — email kod bilan kiradi) |
+| `POST /staff` `{fullName, phone, email, password, roleId?}` | `201` + profil; email va parol majburiy (kirish: parol → emailga kod) |
 | `PATCH /staff/{id}` `{fullName?, email?, roleId?}` | `roleId: null` — rolsiz (mentorlik qoladi) |
 | `POST /staff/{id}/password` `{password}` | `204`; barcha sessiyalari bekor |
 

@@ -314,3 +314,46 @@ class EnrollmentsListTests(TestCase):
         self.assertNotIn("isCorrect", raw)
         self.assertTrue(QuizOption.objects.filter(question__quiz=LessonQuiz.objects.get(lesson=quiz)).exists())
         self.assertTrue(QuizQuestion.objects.exists())
+
+
+class NoExamModuleTests(TestCase):
+    """Bo'limda test yo'q (video + matn): ikkalasi tugashi bilan keyingi bo'lim ochiladi."""
+
+    def setUp(self):
+        self.course = make_course(title="Testsiz kurs")
+        self.course.modules.all().delete()
+        first = Module.objects.create(course=self.course, title="Birinchi", order=1)
+        self.video = Lesson.objects.create(module=first, type=LessonType.ZOOM_VIDEO, title="video", order=1)
+        LessonVideo.objects.create(lesson=self.video, source="url", url="https://example.uz/v.mp4", duration_sec=20)
+        self.text = Lesson.objects.create(module=first, type=LessonType.TEXT, title="matn", order=2)
+        LessonText.objects.create(lesson=self.text, body_html="<div>Salom</div>")
+        second = Module.objects.create(course=self.course, title="Ikkinchi", order=2)
+        self.next = Lesson.objects.create(module=second, type=LessonType.TEXT, title="keyingi", order=1)
+        LessonText.objects.create(lesson=self.next, body_html="<div>Keyin</div>")
+        group = make_group(self.course, starts_on=date.today())
+        Enrollment.objects.create(user=make_candidate(), course=self.course, group=group)
+        self.client = client_for(Enrollment.objects.get().user)
+        self.base = f"/api/v1/courses/{self.course.pk}"
+
+    def statuses(self):
+        body = self.client.get(f"{self.base}/enrollment").json()
+        return [item["status"] for item in body["lessons"]], body["exams"]
+
+    def test_video_va_matndan_keyin_keyingi_bolim(self):
+        self.assertEqual(self.statuses(), (["current", "locked", "locked"], []))
+        LessonProgress.objects.filter(lesson=self.video).update(last_progress_at=timezone.now() - timedelta(seconds=30))
+        self.client.patch(f"{self.base}/lessons/{self.video.pk}/progress", {"watchedSeconds": 20, "duration": 20},
+                          format="json")
+        self.assertEqual(self.statuses()[0], ["completed", "current", "locked"])      # matn tugamagan — yopiq
+        self.client.post(f"{self.base}/lessons/{self.text.pk}/complete")
+        self.assertEqual(self.statuses()[0], ["completed", "completed", "current"])   # keyingi bo'lim ochildi
+        self.assertEqual(self.client.get(f"{self.base}/lessons/{self.next.pk}/material").status_code, 200)
+
+    def test_bankda_savolsiz_test_ham_tosmaydi(self):
+        Exam.objects.create(module=self.course.modules.get(order=1))                  # test bor, savoli yo'q
+        self.statuses()                                                               # progress qatorlari ochiladi
+        LessonProgress.objects.filter(lesson=self.video).update(last_progress_at=timezone.now() - timedelta(seconds=30))
+        self.client.patch(f"{self.base}/lessons/{self.video.pk}/progress", {"watchedSeconds": 20, "duration": 20},
+                          format="json")
+        self.client.post(f"{self.base}/lessons/{self.text.pk}/complete")
+        self.assertEqual(self.statuses(), (["completed", "completed", "current"], []))

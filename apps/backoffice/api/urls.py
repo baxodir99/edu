@@ -7,7 +7,6 @@ from . import (
 )
 
 urlpatterns = [
-    path("auth/email/send", auth.EmailSendView.as_view()),
     path("auth/email/verify", auth.EmailVerifyView.as_view()),
     path("auth/login", auth.LoginView.as_view()),
     path("auth/refresh", auth.RefreshView.as_view()),

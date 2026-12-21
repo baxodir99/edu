@@ -207,11 +207,13 @@ class StaffCreateView(StaffView):
 
     @extend_schema(request=StaffCreateInput, tags=TAG,
                    summary="Xodim qo'shish (rolsiz ham bo'ladi — guruhga mentor qilib biriktiriladi)",
-                   description="Parol berilmasa — email kod bilan kiradi (email majburiy bo'ladi).")
+                   description="Email va parol majburiy: kirish — parol, keyin emailga kod.")
     def post(self, request):
         data = validated(StaffCreateInput, request.data)
-        if not data.get("password") and not data.get("email"):
-            raise people.invalid("Email yoki parol kerak — aks holda xodim kira olmaydi.", "email")
+        for field, message in (("email", "Email kerak — kirish kodi shu yerga keladi."),
+                               ("password", "Parol kerak — xodim parol bilan kiradi.")):
+            if not data.get(field):
+                raise people.invalid(message, field)
         user = people.create_staff(data, request.user)
         audit.record(request, "staff.create", f"Xodim qo'shdi: {user.full_name} ({user.phone})", user,
                      role=user.role.name if user.role else None)

@@ -108,10 +108,7 @@ def create_staff(data, actor):
         raise _error("phone_taken", "Bu telefon raqami bilan foydalanuvchi bor (talaba bo'lsa ham).")
     user = User(phone=phone, kind=Kind.STAFF, full_name=data["full_name"].strip(),
                 email=_check_email(data.get("email")), role=_role(data.get("role_id"), actor))
-    if data.get("password"):
-        _set_password(user, data["password"])
-    else:
-        user.set_unusable_password()                   # email kod bilan kiradi
+    _set_password(user, data["password"])              # API email va parolni majburiy qiladi
     user.save()
     return user
 

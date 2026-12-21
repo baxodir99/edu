@@ -219,8 +219,11 @@ Commit/push — faqat foydalanuvchi aytganda.
 - Admin Excel — `openpyxl` (requirements/base.txt).
 - Admin API'da progress talaba API'si bilan bir manbadan: `backoffice/progress.snapshots()` →
   `recompute(enrollment, modules)` (kurs tuzilmasi bir marta). Har talabaga ~6 so'rov — katta guruhda kesh kerak bo'lishi mumkin.
-- Email kod: `staff.EmailCode` (5 daq, 3 urinish, 60 s); notanish emailga ham bir xil javob. Lokal
-  `VERIFICATION_TEST_CODE` email kodiga ham ta'sir qiladi; Brevo kaliti bo'lmasa xat konsolga chiqadi.
+- **Admin kirishi (2026-12-21, foydalanuvchi):** ikki bosqich — `/auth/login` (email/telefon + parol) → `EmailCode` (`user` FK,
+  5 daq, 3 urinish, qayta yuborish 60 s — login qayta) → `/auth/email/verify` `{sessionId, code}` → tokenlar. Parolsiz
+  `/auth/email/send` olib tashlandi (parolni chetlab o'tardi). `ADMIN_LOGIN_EMAIL_CODE=False` — kodsiz. Xodim yaratishda email
+  va parol majburiy; emailsiz xodim → `403 EMAIL_NOT_SET` (Django `/admin/` ga ta'sir qilmaydi). Lokal
+  `VERIFICATION_TEST_CODE` kodga ham ta'sir qiladi; Brevo kaliti bo'lmasa xat konsolga chiqadi.
 - `accounts/0002` qo'lda yozilgan (RenameField role→kind + ma'lumot): avtomatik migratsiya rollarni yo'qotardi.
   `staff/0003` — 9a ning birinchi ko'rinishi qo'llangan bazani tuzatadi ("Mentor" roli → rolsiz, `students` →
   `candidates` + `tasks`); yangi bazada deyarli hech narsa qilmaydi.
@@ -328,3 +331,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-18 | Server (192.168.200.100, Debian): 8095 boshqa loyihada band → gunicorn **8096**; 443 yo'q, domen 195.158.9.234 (tashqi proksi, sysadmin) → certbot yo'q, proksi → nginx :80 (Host saqlanadi), nginx `X-Forwarded-Proto` ni proksidan o'tkazadi (`map`) |
 | 2026-12-18 | `BILLING_NOTE_TEXT` (foydalanuvchi: billing'da ajratish uchun, registration'dagi `NOTE_TEXT`) — invoice izohi `"<matn>: <kurs> (<guruh>)"`, standart "Malaka oshirish". `CERTIFICATE_VERIFY_URL` hozircha bo'sh (QR → PDF) |
 | 2026-12-18 | Mock rejimda `payUrl` = `BILLING_MOCK_PAY_URL` (standart `https://edu.ilmiymarkaz.uz`) — foydalanuvchi: frontchiga lokalda to'lov tugmasi uchun; real billing bermasa `null` qoladi |
+| 2026-12-21 | Admin kirishi ikki bosqichli (foydalanuvchi): parol → emailga kod → tokenlar; `staff/0004` (`EmailCode.user`), `/auth/email/send` olib tashlandi, `ADMIN_LOGIN_EMAIL_CODE`, xodimga email+parol majburiy. Tekshirildi: testsiz bo'lim (video+matn) tugashi bilan keyingi bo'lim ochiladi — `NoExamModuleTests` |
