@@ -177,6 +177,9 @@ SPECTACULAR_SETTINGS = {
 }
 
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+# Frontend `withCredentials` bilan so'rasa ham ishlasin: javobda aniq origin + credentials (`*` bilan brauzer rad etadi).
+# API'ga kirish JWT bilan — cookie bilan kirib bo'lmaydi, shuning uchun xavfsiz.
+CORS_ALLOW_CREDENTIALS = True
 
 # --- Tashqi tizimlar --------------------------------------------------------
 # mock — tarmoqqa chiqmaydi (lokal va testlar); real — haqiqiy xizmatlar.
