@@ -1,7 +1,7 @@
 """Xodimning admin panelga (`/api/admin/v1`) kirishi.
 
-Qaror (foydalanuvchi, 2026-12-15): asosiy yo'l — email kiritadi → emailga kod → tasdiqlaydi.
-Parol bilan kirish ham qoldi (telefon yoki email + parol), keyin o'zgarishi mumkin.
+Qaror (foydalanuvchi, 2026-12-21): ikki bosqich — email (yoki telefon) + parol → emailga kod → tasdiqlaydi → tokenlar.
+Faqat email kod bilan (parolsiz) kirish yo'q. `ADMIN_LOGIN_EMAIL_CODE=False` — kod so'ralmaydi (lokal sinov).
 Sessiya: access 15 daqiqa, refresh 6 soat — 6 soatdan keyin qayta kiriladi (refresh muddatni
 uzaytirmaydi). Tokenlarda `scope: "admin"`: talaba tokeni admin API'ga, admin tokeni talabaning
 refresh'iga o'tmaydi.
@@ -119,17 +119,13 @@ def _too_many(wait):
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS, retry_after=wait)
 
 
-def _staff_by_email(email):
-    return User.objects.filter(kind=Kind.STAFF, is_active=True, email__iexact=email).first()
-
-
-def send_code(email, ip=None):
-    """Email bazada bo'lmasa ham javob bir xil — xodim emaillari oshkor bo'lmasin."""
-    email = email.strip().lower()
+def send_code(user, ip=None):
+    """Parol tekshirilgan xodimning emailiga kod. Qayta yuborish — 60 soniyadan keyin (login qayta chaqiriladi)."""
+    email = user.email.strip().lower()
     scopes = [(f"email-code:{email}", ((limits.HOUR, 5), (limits.DAY, 10)))]
     if ip:
         scopes.append((f"email-code-ip:{ip}", ((limits.HOUR, 20),)))
-    last = EmailCode.objects.filter(email=email, sent=True).order_by("-created_at").first()
+    last = EmailCode.objects.filter(user=user, sent=True).order_by("-created_at").first()
     waits = [limits.wait(scopes)]
     if last:
         passed = (timezone.now() - last.created_at).total_seconds()
@@ -140,26 +136,41 @@ def send_code(email, ip=None):
         raise _too_many(max(waits))
     limits.hit(scopes)
 
-    record = EmailCode(email=email, ip=ip or None, expires_at=timezone.now() + CODE_TTL)
-    if _staff_by_email(email):
-        code = settings.VERIFICATION_TEST_CODE or f"{secrets.randbelow(10 ** CODE_LENGTH):0{CODE_LENGTH}d}"
-        record.code_hash = _hash(record.id, code)
-        minutes = int(CODE_TTL.total_seconds() // 60)
-        try:
-            send_mail(
-                "Admin panelga kirish kodi",
-                f"Kirish kodi: {code}\n\nKod {minutes} daqiqa amal qiladi. Hech kimga aytmang.\n"
-                "Agar kirishni siz so'ramagan bo'lsangiz, xatni e'tiborsiz qoldiring.",
-                None, [email],
-            )
-        except Exception as exc:   # noqa: BLE001 — pochta xizmati xatosining turi har xil
-            logger.warning("Kirish kodi yuborilmadi | %s", type(exc).__name__)   # matnida kalit bo'lishi mumkin
-            record.save()
-            raise ApiError("service_unavailable", "Xat yuborib bo'lmadi. Birozdan keyin urinib ko'ring.",
-                           status_code=status.HTTP_503_SERVICE_UNAVAILABLE) from None
-        record.sent = True
+    record = EmailCode(user=user, email=email, ip=ip or None, expires_at=timezone.now() + CODE_TTL)
+    code = settings.VERIFICATION_TEST_CODE or f"{secrets.randbelow(10 ** CODE_LENGTH):0{CODE_LENGTH}d}"
+    record.code_hash = _hash(record.id, code)
+    minutes = int(CODE_TTL.total_seconds() // 60)
+    try:
+        send_mail(
+            "Admin panelga kirish kodi",
+            f"Kirish kodi: {code}\n\nKod {minutes} daqiqa amal qiladi. Hech kimga aytmang.\n"
+            "Agar kirishni siz so'ramagan bo'lsangiz, parolingizni almashtiring.",
+            None, [email],
+        )
+    except Exception as exc:   # noqa: BLE001 — pochta xizmati xatosining turi har xil
+        logger.warning("Kirish kodi yuborilmadi | %s", type(exc).__name__)   # matnida kalit bo'lishi mumkin
+        record.save()
+        raise ApiError("service_unavailable", "Xat yuborib bo'lmadi. Birozdan keyin urinib ko'ring.",
+                       status_code=status.HTTP_503_SERVICE_UNAVAILABLE) from None
+    record.sent = True
     record.save()
     return record
+
+
+def start_login(login, password, ip=None):
+    """1-bosqich: parol to'g'ri bo'lsa — `(xodim, None)` (kod o'chirilgan) yoki `(xodim, EmailCode)` (kod yuborildi)."""
+    user = password_login(login, password, ip=ip)
+    if not settings.ADMIN_LOGIN_EMAIL_CODE:
+        return user, None
+    if not user.email:
+        raise ApiError("email_not_set", "Emailingiz kiritilmagan — kirish kodi yuborib bo'lmaydi. "
+                       "Super adminga murojaat qiling.", status_code=status.HTTP_403_FORBIDDEN)
+    return user, send_code(user, ip=ip)
+
+
+def mask_email(email):
+    name, _, domain = email.partition("@")
+    return f"{name[:2]}***@{domain}" if len(name) > 2 else f"{name[:1]}***@{domain}"
 
 
 def _invalid(remaining):
@@ -167,10 +178,9 @@ def _invalid(remaining):
     return ApiError("invalid_code", message, fields={"code": [message]}, attempts_left=remaining)
 
 
-def verify_code(session_id, email, code):
-    """To'g'ri bo'lsa — xodim (kod bir marta ishlatiladi), aks holda ApiError."""
-    email = email.strip().lower()
-    record = EmailCode.objects.filter(id=session_id, email=email, used_at__isnull=True).first()
+def verify_code(session_id, code):
+    """2-bosqich: to'g'ri bo'lsa — xodim (kod bir marta ishlatiladi), aks holda ApiError."""
+    record = EmailCode.objects.filter(id=session_id, used_at__isnull=True, user__isnull=False).first()
     if record is None or record.is_expired:
         raise _invalid(0)
     counted = EmailCode.objects.filter(pk=record.pk, used_at__isnull=True,
@@ -181,7 +191,7 @@ def verify_code(session_id, email, code):
         raise _invalid(max(MAX_ATTEMPTS - record.attempts - 1, 0))
     if not EmailCode.objects.filter(pk=record.pk, used_at__isnull=True).update(used_at=timezone.now()):
         raise _invalid(0)
-    user = _staff_by_email(email)
+    user = User.objects.filter(pk=record.user_id, kind=Kind.STAFF, is_active=True).first()
     if user is None:          # kod yuborilgandan keyin bloklangan
         raise _invalid(0)
     return user

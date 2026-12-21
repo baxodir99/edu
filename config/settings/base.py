@@ -146,6 +146,8 @@ JSON_CAMEL_CASE = {
 # (foydalanuvchi qarori, 2026-12-15). Talabaniki — SIMPLE_JWT.
 ADMIN_ACCESS_MINUTES = env.int("ADMIN_ACCESS_MINUTES", default=15)
 ADMIN_REFRESH_HOURS = env.int("ADMIN_REFRESH_HOURS", default=6)
+# Admin panelga kirish: email/telefon + parol, keyin emailga kod (ikki bosqich). False — kodsiz (lokal sinov uchun).
+ADMIN_LOGIN_EMAIL_CODE = env.bool("ADMIN_LOGIN_EMAIL_CODE", default=True)
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),

@@ -1,4 +1,4 @@
-"""Kirish: email kod (asosiy) yoki parol; tokenlar; `/me`."""
+"""Kirish: email/telefon + parol → emailga kod → tasdiqlash (ikki bosqich); tokenlar; `/me`."""
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -26,16 +26,11 @@ def me_body(user):
 
 def _signed_in(request, user, how):
     audit.record(request, "auth.login", f"Admin panelga kirdi ({how})", user, actor=user)
-    return Response({"user": me_body(user), **service.issue_tokens(user)})
-
-
-class EmailSendInput(serializers.Serializer):
-    email = serializers.EmailField()
+    return Response({"code_required": False, "user": me_body(user), **service.issue_tokens(user)})
 
 
 class EmailVerifyInput(serializers.Serializer):
     session_id = serializers.UUIDField()
-    email = serializers.EmailField()
     code = serializers.CharField(max_length=12)
 
 
@@ -49,37 +44,40 @@ class RefreshInput(serializers.Serializer):
 
 
 TOKENS = inline_serializer("AdminTokens", {"access": serializers.CharField(), "refresh": serializers.CharField()})
-SIGNED_IN = inline_serializer("AdminSignedIn", {"user": serializers.JSONField(), "access": serializers.CharField(),
-                                                "refresh": serializers.CharField()})
-
-
-class EmailSendView(PublicView):
-    @extend_schema(request=EmailSendInput, tags=TAG, summary="Emailga kirish kodi",
-                   description="Email xodimlarda bo'lmasa ham javob bir xil (xat ketmaydi).",
-                   responses=inline_serializer("AdminCodeSent", {
-                       "session_id": serializers.UUIDField(), "expires_in": serializers.IntegerField(),
-                       "retry_after": serializers.IntegerField()}))
-    def post(self, request):
-        data = validated(EmailSendInput, request.data)
-        record = service.send_code(data["email"], ip=client_ip(request))
-        return Response({"session_id": record.id, "expires_in": int(service.CODE_TTL.total_seconds()),
-                         "retry_after": service.RESEND_AFTER})
-
-
-class EmailVerifyView(PublicView):
-    @extend_schema(request=EmailVerifyInput, responses=SIGNED_IN, tags=TAG, summary="Kodni tasdiqlash → tokenlar")
-    def post(self, request):
-        data = validated(EmailVerifyInput, request.data)
-        user = service.verify_code(data["session_id"], data["email"], data["code"])
-        return _signed_in(request, user, "email kod")
+SIGNED_IN = inline_serializer("AdminSignedIn", {
+    "code_required": serializers.BooleanField(), "user": serializers.JSONField(), "access": serializers.CharField(),
+    "refresh": serializers.CharField()})
+LOGIN_RESULT = inline_serializer("AdminLoginResult", {
+    "code_required": serializers.BooleanField(help_text="true — emailga kod ketdi, `/auth/email/verify` ga o'ting"),
+    "session_id": serializers.UUIDField(required=False), "email": serializers.CharField(required=False),
+    "expires_in": serializers.IntegerField(required=False), "retry_after": serializers.IntegerField(required=False),
+    "user": serializers.JSONField(required=False), "access": serializers.CharField(required=False),
+    "refresh": serializers.CharField(required=False)})
 
 
 class LoginView(PublicView):
-    @extend_schema(request=LoginInput, responses=SIGNED_IN, tags=TAG, summary="Telefon/email + parol")
+    @extend_schema(request=LoginInput, responses=LOGIN_RESULT, tags=TAG, summary="1-bosqich: email/telefon + parol",
+                   description="Parol to'g'ri bo'lsa emailga 6 xonali kod ketadi: `{codeRequired: true, sessionId, email "
+                               "(yashirilgan), expiresIn, retryAfter}`. Kodni qayta yuborish — shu so'rovni "
+                               "`retryAfter` soniyadan keyin qayta yuborish. Serverda kod o'chirilgan bo'lsa "
+                               "(`ADMIN_LOGIN_EMAIL_CODE=False`) — darhol `{codeRequired: false, user, access, refresh}`.")
     def post(self, request):
         data = validated(LoginInput, request.data)
-        user = service.password_login(data["login"], data["password"], ip=client_ip(request))
-        return _signed_in(request, user, "parol")
+        user, record = service.start_login(data["login"], data["password"], ip=client_ip(request))
+        if record is None:
+            return _signed_in(request, user, "parol")
+        return Response({"code_required": True, "session_id": record.id, "email": service.mask_email(record.email),
+                         "expires_in": int(service.CODE_TTL.total_seconds()), "retry_after": service.RESEND_AFTER})
+
+
+class EmailVerifyView(PublicView):
+    @extend_schema(request=EmailVerifyInput, responses=SIGNED_IN, tags=TAG,
+                   summary="2-bosqich: emaildagi kod → tokenlar",
+                   description="Kod 5 daqiqa amal qiladi, 3 marta noto'g'ri kiritilsa yaroqsiz (qayta login).")
+    def post(self, request):
+        data = validated(EmailVerifyInput, request.data)
+        user = service.verify_code(data["session_id"], data["code"])
+        return _signed_in(request, user, "parol + email kod")
 
 
 class RefreshView(PublicView):

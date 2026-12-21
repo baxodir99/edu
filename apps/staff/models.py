@@ -100,13 +100,14 @@ class AuditLog(models.Model):
 
 
 class EmailCode(models.Model):
-    """Xodimga emailga yuborilgan kirish kodi. `id` — frontendga beriladigan sessionId.
-
-    Kodning o'zi saqlanmaydi (faqat HMAC). `code_hash` bo'sh — email bazada yo'q, xat ataylab
-    yuborilmagan (javob baribir bir xil, email borligi oshkor bo'lmasin).
+    """Parol to'g'ri kiritilgach xodimning emailiga yuborilgan kirish kodi (2-bosqich). `id` — frontendga
+    beriladigan sessionId. Kodning o'zi saqlanmaydi (faqat HMAC). `user` bo'sh — 2026-12-21 gacha yaratilgan
+    (eski "faqat email kod" usuli), bunday kod qabul qilinmaydi.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, null=True, blank=True,
+                             related_name="+", verbose_name="xodim")
     email = models.EmailField("email", db_index=True)
     code_hash = models.CharField(max_length=64, blank=True, editable=False)
     attempts = models.PositiveSmallIntegerField("noto'g'ri urinishlar", default=0)

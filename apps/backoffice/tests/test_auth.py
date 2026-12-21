@@ -1,9 +1,9 @@
-"""Admin panelga kirish: email kod, parol, tokenlar (6 soatlik sessiya), talaba tokeni bilan farqi."""
+"""Admin panelga kirish: parol → emailga kod (ikki bosqich), tokenlar (6 soatlik sessiya), talaba tokeni bilan farqi."""
 import re
 from datetime import timedelta
 
 from django.core import mail
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
@@ -25,65 +25,81 @@ def code_from_mail():
     return re.search(r"Kirish kodi: (\d{6})", mail.outbox[-1].body).group(1)
 
 
-class EmailCodeTests(CacheClearMixin, TestCase):
+class TwoStepLoginTests(CacheClearMixin, TestCase):
     def setUp(self):
         super().setUp()
         self.staff = make_staff(phone="998935550001", role="Moderator", email=EMAIL)
         self.client = APIClient()
 
-    def send(self, email=EMAIL):
-        return self.client.post(f"{API}/auth/email/send", {"email": email}, format="json")
+    def login(self, login=EMAIL, password=PASSWORD):
+        return self.client.post(f"{API}/auth/login", {"login": login, "password": password}, format="json")
 
-    def verify(self, session_id, code, email=EMAIL):
-        return self.client.post(f"{API}/auth/email/verify",
-                                {"sessionId": session_id, "email": email, "code": code}, format="json")
+    def verify(self, session_id, code):
+        return self.client.post(f"{API}/auth/email/verify", {"sessionId": session_id, "code": code}, format="json")
 
-    def test_email_kod_bilan_kirish(self):
-        sent = self.send(EMAIL.upper())                 # katta-kichik harf farqi yo'q
-        self.assertEqual(sent.status_code, 200)
-        self.assertEqual(set(sent.json()), {"sessionId", "expiresIn", "retryAfter"})
+    def test_parol_keyin_email_kod(self):
+        first = self.login(EMAIL.upper())                    # katta-kichik harf farqi yo'q
+        self.assertEqual(first.status_code, 200, first.content)
+        body = first.json()
+        self.assertEqual(set(body), {"codeRequired", "sessionId", "email", "expiresIn", "retryAfter"})
+        self.assertEqual((body["codeRequired"], body["email"], body["expiresIn"]), (True, "xo***@edu.test", 300))
         self.assertEqual(mail.outbox[-1].to, [EMAIL])
-        body = self.verify(sent.json()["sessionId"], code_from_mail()).json()
-        self.assertEqual(body["user"]["role"]["name"], "Moderator")
-        self.assertFalse(body["user"]["superAdmin"])
-        self.assertIn("applications.update", body["user"]["permissions"])
-        self.assertEqual(body["user"]["mentorGroupIds"], [])
-        self.assertEqual(AccessToken(body["access"])["scope"], "admin")
+        self.assertFalse(AuditLog.objects.filter(action="auth.login").exists())     # hali kirmadi
+        signed = self.verify(body["sessionId"], code_from_mail()).json()
+        self.assertFalse(signed["codeRequired"])
+        self.assertEqual(signed["user"]["role"]["name"], "Moderator")
+        self.assertFalse(signed["user"]["superAdmin"])
+        self.assertIn("applications.update", signed["user"]["permissions"])
+        self.assertEqual(signed["user"]["mentorGroupIds"], [])
+        self.assertEqual(AccessToken(signed["access"])["scope"], "admin")
         self.assertTrue(AuditLog.objects.filter(action="auth.login", actor=self.staff).exists())
-        # kod bir martalik
-        self.assertEqual(self.verify(sent.json()["sessionId"], code_from_mail()).status_code, 400)
+        self.assertEqual(self.verify(body["sessionId"], code_from_mail()).status_code, 400)   # kod bir martalik
 
-    def test_notanish_email_javobi_bir_xil_xat_ketmaydi(self):
-        sent = self.send("begona@edu.test")
-        self.assertEqual(sent.status_code, 200)
-        self.assertEqual(len(mail.outbox), 0)
-        self.assertEqual(self.verify(sent.json()["sessionId"], "000000", "begona@edu.test").json()["error"]["code"],
-                         "INVALID_CODE")
+    def test_telefon_bilan_ham(self):
+        self.assertTrue(self.login(self.staff.phone).json()["codeRequired"])
 
-    def test_talaba_emailiga_kod_ketmaydi(self):
-        make_candidate(email="talaba@edu.test")
-        self.send("talaba@edu.test")
+    def test_notogri_parolda_xat_ketmaydi(self):
+        self.assertEqual(self.login(password="xato").json()["error"]["code"], "INVALID_CREDENTIALS")
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_emailsiz_xodim(self):
+        no_email = make_staff(phone="998935550002", email="")
+        res = self.login(no_email.phone)
+        self.assertEqual((res.status_code, res.json()["error"]["code"]), (403, "EMAIL_NOT_SET"))
+
+    def test_parolsiz_email_kod_yoli_yoq(self):
+        self.assertEqual(self.client.post(f"{API}/auth/email/send", {"email": EMAIL}, format="json").status_code, 404)
 
     def test_notogri_kod_3_marta(self):
-        session = self.send().json()["sessionId"]
+        session = self.login().json()["sessionId"]
         lefts = [self.verify(session, "111111").json()["error"]["details"]["attemptsLeft"] for _ in range(3)]
         self.assertEqual(lefts, [2, 1, 0])
         self.assertEqual(self.verify(session, code_from_mail()).status_code, 400)   # to'g'ri kod ham endi o'tmaydi
 
     def test_qayta_yuborish_60_soniyadan_keyin(self):
-        self.send()
-        again = self.send()
+        self.login()
+        again = self.login()
         self.assertEqual(again.status_code, 429)
         self.assertIn("retryAfter", again.json()["error"]["details"])
 
     def test_bloklangan_xodim(self):
-        session = self.send().json()["sessionId"]
+        session = self.login().json()["sessionId"]
         self.staff.is_active = False
         self.staff.save()
         self.assertEqual(self.verify(session, code_from_mail()).status_code, 400)
 
+    @override_settings(ADMIN_LOGIN_EMAIL_CODE=False)
+    def test_kod_ochirilgan_bolsa_darhol_kiradi(self):
+        body = self.login().json()
+        self.assertEqual((body["codeRequired"], body["user"]["role"]["name"]), (False, "Moderator"))
+        self.assertEqual(len(mail.outbox), 0)
 
+    @override_settings(VERIFICATION_TEST_CODE="000000")
+    def test_lokal_test_kodi(self):
+        self.assertEqual(self.verify(self.login().json()["sessionId"], "000000").status_code, 200)
+
+
+@override_settings(ADMIN_LOGIN_EMAIL_CODE=False)                    # token qoidalari — kodsiz kirib tekshiriladi
 class PasswordAndTokenTests(CacheClearMixin, TestCase):
     def setUp(self):
         super().setUp()

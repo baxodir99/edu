@@ -90,19 +90,21 @@ class StaffTests(Base):
     def test_xodim_qoshish_va_rol(self):
         moderator = Role.objects.get(name="Moderator")
         res = self.as_super.post(f"{API}/staff", {"fullName": "Yangi Xodim", "phone": "998935551234",
-                                                  "email": "Yangi@Edu.test", "roleId": str(moderator.pk)},
-                                 format="json")
+                                                  "email": "Yangi@Edu.test", "roleId": str(moderator.pk),
+                                                  "password": "Boshlang#2026"}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
         body = res.json()
         self.assertEqual((body["email"], body["role"]["name"], body["kind"]), ("yangi@edu.test", "Moderator", "staff"))
         self.assertIn("discussions.update", body["permissions"])
         user = User.objects.get(phone="998935551234")
-        self.assertFalse(user.has_usable_password())                                          # email kod bilan
-        cases = [({"phone": self.candidate.phone, "email": "a@edu.test"}, "PHONE_TAKEN"),
-                 ({"phone": "998935551235", "email": "yangi@edu.test"}, "EMAIL_TAKEN"),
-                 ({"phone": "998935551236"}, "VALIDATION_ERROR"),           # email ham parol ham yo'q
-                 ({"phone": "12345", "email": "b@edu.test"}, "VALIDATION_ERROR"),
-                 ({"phone": "998935551237", "password": "123"}, "VALIDATION_ERROR")]          # zaif parol
+        self.assertTrue(user.check_password("Boshlang#2026"))
+        good = {"email": "b@edu.test", "password": "Boshlang#2026"}
+        cases = [({**good, "phone": self.candidate.phone}, "PHONE_TAKEN"),
+                 ({**good, "phone": "998935551235", "email": "yangi@edu.test"}, "EMAIL_TAKEN"),
+                 ({"phone": "998935551236", "email": "c@edu.test"}, "VALIDATION_ERROR"),       # parolsiz
+                 ({"phone": "998935551238", "password": "Boshlang#2026"}, "VALIDATION_ERROR"),  # emailsiz
+                 ({**good, "phone": "12345"}, "VALIDATION_ERROR"),
+                 ({**good, "phone": "998935551237", "password": "123"}, "VALIDATION_ERROR")]   # zaif parol
         for data, code in cases:
             res = self.as_super.post(f"{API}/staff", {"fullName": "X", **data}, format="json")
             self.assertEqual(res.json()["error"]["code"], code, data)
@@ -122,6 +124,7 @@ class StaffTests(Base):
             role.permissions.create(resource="staff", action=action)
         hr = admin_client(make_staff(phone="998935550020", role=role))
         res = hr.post(f"{API}/staff", {"fullName": "X", "phone": "998935551240", "email": "x@edu.test",
+                                       "password": "Boshlang#2026",
                                        "roleId": str(locked.pk)}, format="json")
         self.assertEqual(res.status_code, 403)
         res = self.as_super.patch(f"{API}/staff/{self.super.pk}", {"roleId": None}, format="json")
