@@ -237,7 +237,7 @@ NOTIFY_SMS = env.bool("NOTIFY_SMS", default=True)
 NOTIFY_EMAIL = env.bool("NOTIFY_EMAIL", default=True)
 # Talaba sayti manzili (xabarlarda), masalan https://edu.ilmiymarkaz.uz
 SITE_URL = env("SITE_URL", default="")
-# Backendning ochiq manzili (masalan https://api.edu.ilmiymarkaz.uz) — sertifikat QR kodi PDF faylga olib boradi:
+# Backendning ochiq manzili (masalan https://apiedu.ilmiymarkaz.uz) — sertifikat QR kodi PDF faylga olib boradi:
 # BACKEND_URL/api/v1/certificates/verify/{code}/pdf.
 BACKEND_URL = env("BACKEND_URL", default="")
 # Yagona tekshirish sahifasi (verification) tayyor bo'lganda: QR manzili shabloni, `{code}` — tekshirish kodi.

@@ -1,7 +1,8 @@
 # Serverga qo'yish (11. Infra)
 
 Debian, Python 3.11, gunicorn (systemd), nginx, cron, PostgreSQL, Redis. Fayllar — [deploy/](../deploy/).
-Server: papka `/home/user/Projects/edu`, foydalanuvchi `user`, domen **`edu.ilmiymarkaz.uz`**, gunicorn `127.0.0.1:8096`.
+Server: papka `/home/user/Projects/edu`, foydalanuvchi `user`, gunicorn `127.0.0.1:8096`.
+Domenlar: **`edu.ilmiymarkaz.uz`** — frontend (`/var/www`, alohida nginx sozlamasi), **`apiedu.ilmiymarkaz.uz`** — backend.
 
 ## Birinchi marta
 
@@ -28,12 +29,12 @@ cp deploy/edu.service /etc/systemd/system/edu.service
 systemctl daemon-reload && systemctl enable --now edu && systemctl status edu --no-pager
 curl -sI http://127.0.0.1:8096/api/docs/ | head -1   # HTTP/1.1 200 OK
 
-# 6. nginx (HTTPS — tashqi proksida, sysadmin: edu.ilmiymarkaz.uz → http://192.168.200.100:80,
+# 6. nginx (HTTPS — tashqi proksida, sysadmin: apiedu.ilmiymarkaz.uz → http://192.168.200.100:80,
 #    Host saqlansin, X-Forwarded-Proto: https, client_max_body_size 600M)
 cp deploy/nginx.conf /etc/nginx/sites-available/edu
 ln -s /etc/nginx/sites-available/edu /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
-curl -sI -H 'Host: edu.ilmiymarkaz.uz' http://127.0.0.1/api/docs/ | head -1   # HTTP/1.1 200 OK
+curl -sI -H 'Host: apiedu.ilmiymarkaz.uz' http://127.0.0.1/api/docs/ | head -1   # HTTP/1.1 200 OK
 
 # 7. Cron (user nomidan) — deploy/crontab dagi qatorlar
 crontab -u user deploy/crontab      # DIQQAT: user'ning eski crontab'i bo'lsa o'rniga yoziladi — unda `crontab -u user -e`
@@ -48,15 +49,17 @@ mentorlar (bosh sahifadagi 4 ta — `show_on_landing`), kurslar va guruhlar. `se
 cd /home/user/Projects/edu && sudo -u user bash deploy/deploy.sh     # pull → pip → migrate → collectstatic → check → restart
 ```
 
+Frontend build `VITE_API_BASE_URL=https://apiedu.ilmiymarkaz.uz` bilan qilinadi.
+
 ## Server .env
 
 | Kalit | Qiymat |
 |---|---|
 | `DEBUG` | `False` |
 | `SECRET_KEY` | yangi: `python -c "import secrets; print(secrets.token_urlsafe(50))"` |
-| `ALLOWED_HOSTS` | `edu.ilmiymarkaz.uz` (vergul bilan bir nechta) |
-| `CSRF_TRUSTED_ORIGINS` | `https://edu.ilmiymarkaz.uz` (Django admin formasi uchun) |
-| `CORS_ALLOWED_ORIGINS` | talaba sayti va admin panel manzillari, `https://...` |
+| `ALLOWED_HOSTS` | `apiedu.ilmiymarkaz.uz` (vergul bilan bir nechta) |
+| `CSRF_TRUSTED_ORIGINS` | `https://apiedu.ilmiymarkaz.uz` (Django admin formasi uchun) |
+| `CORS_ALLOWED_ORIGINS` | `https://edu.ilmiymarkaz.uz` (frontend; admin panel boshqa domenda bo'lsa vergul bilan) |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | sysadmin bergan PostgreSQL ma'lumotlari (yoki bitta `DATABASE_URL`) |
 | `CACHE_URL` | `redis://127.0.0.1:6379/1` (redis bo'lmasa `filecache:///home/user/Projects/edu/cache`) |
 | `INTEGRATION_MODE` | `real` |
@@ -64,13 +67,13 @@ cd /home/user/Projects/edu && sudo -u user bash deploy/deploy.sh     # pull → 
 | `IIV_*`, `SMS_*`, `BILLING_*` | registration serveridagi `.env` bilan bir xil: `INVOICE_URL/LOGIN/PASSWORD` → `BILLING_URL/LOGIN/PASSWORD`, `SERVICE_ID` → `BILLING_SERVICE_ID`, `INVOICE_CHECK_TOKEN` → `BILLING_CHECK_TOKEN`, `SERVICE_AUTH_TOKEN` → `BILLING_WEBHOOK_TOKEN`. Bir xil `SERVICE_ID` bo'lsa billing callback'i registration'ga ketadi — edu to'lovni 10 daqiqalik tekshiruvdan biladi; alohida SERVICE_ID ma'qul |
 | `BILLING_NOTE_TEXT` | invoice izohining boshi (registration'dagi `NOTE_TEXT`), billing'da edu to'lovlarini ajratish uchun; izoh `"<matn>: <kurs> (<guruh>)"`, bo'sh — "Malaka oshirish" |
 | `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL` | Brevo kaliti, yuboruvchi manzil |
-| `SITE_URL` | talaba sayti, `https://...` |
-| `BACKEND_URL` | `https://edu.ilmiymarkaz.uz` — sertifikat QR shunga olib boradi (keyin o'zgarsa PDF'larni qayta yaratish) |
+| `SITE_URL` | `https://edu.ilmiymarkaz.uz` |
+| `BACKEND_URL` | `https://apiedu.ilmiymarkaz.uz` — sertifikat QR shunga olib boradi (keyin o'zgarsa PDF'larni qayta yaratish) |
 | `SERVE_MEDIA` | `False` (nginx beradi). Proksi to'g'ri gunicorn'ga uzatsa — `True` va edu.service'da `GUNICORN_BIND=0.0.0.0:8096` |
 | `SECURE_SSL_REDIRECT` | `False` — HTTP→HTTPS ni tashqi proksi qiladi |
 | `SECURE_HSTS_SECONDS` | `0`; HTTPS ishlashi tekshirilgach `31536000` |
 
-Billing webhook manzili (billing tomoniga beriladi): `https://edu.ilmiymarkaz.uz/api/v1/payments/billing/webhook`.
+Billing webhook manzili (billing tomoniga beriladi): `https://apiedu.ilmiymarkaz.uz/api/v1/payments/billing/webhook`.
 
 ## `check --deploy` ogohlantirishlari
 

@@ -51,8 +51,8 @@ venv/Scripts/python.exe manage.py seed_demo --reset   # namuna kontent (DEBUG=Tr
 venv/Scripts/python.exe manage.py runserver
 ```
 
-Server: [docs/DEPLOY.md](docs/DEPLOY.md) — gunicorn (`deploy/gunicorn.conf.py`, :8096) + systemd (`deploy/edu.service`) + nginx + cron; domen `edu.ilmiymarkaz.uz`,
-serverda `/home/user/Projects/edu`;
+Server: [docs/DEPLOY.md](docs/DEPLOY.md) — gunicorn (`deploy/gunicorn.conf.py`, :8096) + systemd (`deploy/edu.service`) + nginx + cron; domenlar: `edu.ilmiymarkaz.uz` — frontend (`/var/www`, alohida),
+`apiedu.ilmiymarkaz.uz` — backend; serverda `/home/user/Projects/edu`;
 yangilash `bash deploy/deploy.sh`. Oldindan `check --deploy` (integrations W003–W007).
 
 Lokal `.env`: `DEBUG=True`, `INTEGRATION_MODE=mock`, `VERIFICATION_TEST_CODE=000000`,
@@ -333,3 +333,4 @@ Commit/push — faqat foydalanuvchi aytganda.
 | 2026-12-18 | Mock rejimda `payUrl` = `BILLING_MOCK_PAY_URL` (standart `https://edu.ilmiymarkaz.uz`) — foydalanuvchi: frontchiga lokalda to'lov tugmasi uchun; real billing bermasa `null` qoladi |
 | 2026-12-21 | Admin kirishi ikki bosqichli (foydalanuvchi): parol → emailga kod → tokenlar; `staff/0004` (`EmailCode.user`), `/auth/email/send` olib tashlandi, `ADMIN_LOGIN_EMAIL_CODE`, xodimga email+parol majburiy. Tekshirildi: testsiz bo'lim (video+matn) tugashi bilan keyingi bo'lim ochiladi — `NoExamModuleTests` |
 | 2026-12-21 | CORS (frontchida xato: `withCredentials` + `*`): `CORS_ALLOW_CREDENTIALS=True` hamma joyda (javobda aniq origin); lokal (`develop`) — hamma origin, server — faqat `.env` `CORS_ALLOWED_ORIGINS` |
+| 2026-12-22 | Serverga: frontend `edu.ilmiymarkaz.uz` (`/var/www`, foydalanuvchi o'zi), backend `apiedu.ilmiymarkaz.uz` (:8096) — `deploy/nginx.conf` faqat backend; `.env`: `ALLOWED_HOSTS`/`CSRF`/`BACKEND_URL` → apiedu, `CORS_ALLOWED_ORIGINS`/`SITE_URL` → edu; webhook `https://apiedu.ilmiymarkaz.uz/api/v1/payments/billing/webhook` |
